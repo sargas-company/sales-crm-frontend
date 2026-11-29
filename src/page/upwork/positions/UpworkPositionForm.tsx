@@ -174,7 +174,33 @@ const AddRow = styled.div`
 const AddSelectCell = styled.div`
 	width: 220px;
 `
+/* The UI-kit's Select portal ships with `max-height: 300px; overflow:
+ * hidden auto`, but macOS default scrollbars are invisible until the
+ * user is already scrolling — with a long per-dev keyword list the
+ * dropdown reads as "cut off". Pin a slightly tighter cap and force
+ * a visible scrollbar so the overflow is obvious. */
 const CompactSelectDropdownStyle = createGlobalStyle`
+  .select-portal {
+    max-height: 260px !important;
+    overflow-y: auto !important;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+  .select-portal::-webkit-scrollbar {
+    width: 10px;
+  }
+  .select-portal::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 6px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  .select-portal::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+    background-clip: padding-box;
+    border: 2px solid transparent;
+  }
   .select-portal .select-option-item {
     font-size: 13.5px;
     padding: 6px 12px;
