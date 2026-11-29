@@ -74,6 +74,8 @@ export const baseApi = createApi({
 		'UpworkKeyword',
 		'UpworkReminders',
 		'UpworkAnalytics',
+		'UpworkClientProfile',
+		'UpworkPosition',
 	],
 	endpoints: () => ({}),
 })

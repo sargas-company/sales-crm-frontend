@@ -49,6 +49,8 @@ import {
 	NotificationsActiveOutlined,
 	EditNoteOutlined,
 	CameraAltOutlined,
+	BusinessCenterOutlined,
+	LeaderboardOutlined,
 } from '@mui/icons-material'
 import { ReactNode } from 'react'
 
@@ -220,6 +222,8 @@ const navList: NavOptions[] = [
 		permission: 'upwork:view',
 		childrens: [
 			format('Profiles', '/upwork/profiles', <AccountCircleOutlined />, 'upwork:view'),
+			format('Client Profiles', '/upwork/client-profiles', <BusinessCenterOutlined />, 'upwork:view'),
+			format('Positions', '/upwork/positions', <LeaderboardOutlined />, 'upwork:view'),
 			format('Snapshots', '/upwork/snapshots', <CameraAltOutlined />, 'upwork_analytics:view'),
 			format('Reminders', '/upwork/reminders', <NotificationsActiveOutlined />, 'upwork:view'),
 			format('Change Log', '/upwork/change-log', <EditNoteOutlined />, 'upwork:view'),

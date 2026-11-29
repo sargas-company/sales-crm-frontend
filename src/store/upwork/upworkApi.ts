@@ -141,6 +141,45 @@ export interface UpworkAnalytics {
 	}
 }
 
+export interface UpworkClientProfile {
+	id: string
+	firstName: string
+	lastName: string | null
+	country: string | null
+	createdAt: string
+	updatedAt: string
+}
+
+export const upworkClientProfileName = (
+	c: Pick<UpworkClientProfile, 'firstName' | 'lastName'>,
+): string => `${c.firstName} ${c.lastName ?? ''}`.trim()
+
+export interface UpworkPosition {
+	id: string
+	date: string
+	developerProfileId: string
+	clientProfileId: string
+	keywordId: string
+	position: number
+	createdAt: string
+	updatedAt: string
+	developerProfile: {
+		id: string
+		firstName: string
+		lastName: string | null
+	}
+	clientProfile: {
+		id: string
+		firstName: string
+		lastName: string | null
+		country: string | null
+	}
+	keyword: {
+		id: string
+		text: string
+	}
+}
+
 export const upworkApi = baseApi.injectEndpoints({
 	endpoints: (builder) => ({
 		/* Profiles */
@@ -371,6 +410,138 @@ export const upworkApi = baseApi.injectEndpoints({
 			}),
 			providesTags: ['UpworkAnalytics'],
 		}),
+
+		/* Upwork client profiles — Upwork-side accounts used to run
+		 * Talent Search from. Separate directory from the CRM Client
+		 * entity; only used as a label on daily position entries. */
+		listUpworkClientProfiles: builder.query<UpworkClientProfile[], void>({
+			query: () => ({ url: '/upwork/client-profiles', method: 'GET' }),
+			providesTags: ['UpworkClientProfile'],
+		}),
+		getUpworkClientProfile: builder.query<UpworkClientProfile, string>({
+			query: (id) => ({ url: `/upwork/client-profiles/${id}`, method: 'GET' }),
+			providesTags: ['UpworkClientProfile'],
+		}),
+		createUpworkClientProfile: builder.mutation<
+			UpworkClientProfile,
+			{ firstName: string; lastName?: string; country?: string }
+		>({
+			query: (body) => ({
+				url: '/upwork/client-profiles',
+				method: 'POST',
+				body,
+			}),
+			invalidatesTags: ['UpworkClientProfile'],
+		}),
+		updateUpworkClientProfile: builder.mutation<
+			UpworkClientProfile,
+			{
+				id: string
+				patch: Partial<{
+					firstName: string
+					lastName: string | null
+					country: string | null
+				}>
+			}
+		>({
+			query: ({ id, patch }) => ({
+				url: `/upwork/client-profiles/${id}`,
+				method: 'PATCH',
+				body: patch,
+			}),
+			invalidatesTags: ['UpworkClientProfile', 'UpworkPosition'],
+		}),
+		deleteUpworkClientProfile: builder.mutation<void, string>({
+			query: (id) => ({
+				url: `/upwork/client-profiles/${id}`,
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['UpworkClientProfile'],
+		}),
+
+		/* Daily position entries. One row per (date, developer,
+		 * client, search query, position). */
+		listUpworkPositions: builder.query<
+			UpworkPosition[],
+			{
+				developerProfileId?: string
+				clientProfileId?: string
+				keywordId?: string
+				from?: string
+				to?: string
+			}
+		>({
+			query: (params) => ({
+				url: '/upwork/positions',
+				method: 'GET',
+				params,
+			}),
+			providesTags: ['UpworkPosition'],
+		}),
+		getUpworkPosition: builder.query<UpworkPosition, string>({
+			query: (id) => ({ url: `/upwork/positions/${id}`, method: 'GET' }),
+			providesTags: (_r, _e, id) => [{ type: 'UpworkPosition', id }],
+		}),
+		createUpworkPosition: builder.mutation<
+			UpworkPosition,
+			{
+				date: string
+				developerProfileId: string
+				clientProfileId: string
+				keywordId: string
+				position: number
+			}
+		>({
+			query: (body) => ({
+				url: '/upwork/positions',
+				method: 'POST',
+				body,
+			}),
+			invalidatesTags: ['UpworkPosition'],
+		}),
+		/* Batch upsert — one call per (date, dev, client) with N
+		 * (keyword, position) rows. Upserts by the unique quadruple so
+		 * re-submits overwrite existing positions instead of 409-ing. */
+		bulkUpsertUpworkPositions: builder.mutation<
+			UpworkPosition[],
+			{
+				date: string
+				developerProfileId: string
+				clientProfileId: string
+				rows: Array<{ keywordId: string; position: number }>
+			}
+		>({
+			query: (body) => ({
+				url: '/upwork/positions/bulk',
+				method: 'POST',
+				body,
+			}),
+			invalidatesTags: ['UpworkPosition'],
+		}),
+		updateUpworkPosition: builder.mutation<
+			UpworkPosition,
+			{
+				id: string
+				patch: Partial<{
+					date: string
+					developerProfileId: string
+					clientProfileId: string
+					keywordId: string
+					position: number
+				}>
+			}
+		>({
+			query: ({ id, patch }) => ({
+				url: `/upwork/positions/${id}`,
+				method: 'PATCH',
+				body: patch,
+			}),
+			invalidatesTags: ['UpworkPosition'],
+		}),
+		deleteUpworkPosition: builder.mutation<void, string>({
+			query: (id) => ({ url: `/upwork/positions/${id}`, method: 'DELETE' }),
+			invalidatesTags: ['UpworkPosition'],
+		}),
 	}),
 })
 
@@ -396,4 +567,15 @@ export const {
 	useDeleteUpworkKeywordMutation,
 	useGetUpworkRemindersQuery,
 	useGetUpworkAnalyticsQuery,
+	useListUpworkClientProfilesQuery,
+	useGetUpworkClientProfileQuery,
+	useCreateUpworkClientProfileMutation,
+	useUpdateUpworkClientProfileMutation,
+	useDeleteUpworkClientProfileMutation,
+	useListUpworkPositionsQuery,
+	useGetUpworkPositionQuery,
+	useCreateUpworkPositionMutation,
+	useBulkUpsertUpworkPositionsMutation,
+	useUpdateUpworkPositionMutation,
+	useDeleteUpworkPositionMutation,
 } = upworkApi

@@ -111,6 +111,18 @@ const UpworkSnapshotForm = lazy(
 const UpworkSnapshotView = lazy(
 	() => import('./upwork/snapshots/UpworkSnapshotView.page'),
 )
+const UpworkClientProfiles = lazy(
+	() => import('./upwork/client-profiles/UpworkClientProfiles.page'),
+)
+const UpworkClientProfileForm = lazy(
+	() => import('./upwork/client-profiles/UpworkClientProfileForm'),
+)
+const UpworkPositions = lazy(
+	() => import('./upwork/positions/UpworkPositions.page'),
+)
+const UpworkPositionForm = lazy(
+	() => import('./upwork/positions/UpworkPositionForm'),
+)
 const UpworkAnalytics = lazy(
 	() => import('./analytics/upwork/UpworkAnalytics.page'),
 )
@@ -874,6 +886,54 @@ const Home = () => {
 								element={
 									<ProtectedRoute permission='upwork:update'>
 										<UpworkChangeLogForm mode='edit' />
+									</ProtectedRoute>
+								}
+							/>
+							<Route
+								path='/upwork/client-profiles'
+								element={
+									<ProtectedRoute permission='upwork:view'>
+										<UpworkClientProfiles />
+									</ProtectedRoute>
+								}
+							/>
+							<Route
+								path='/upwork/client-profiles/new'
+								element={
+									<ProtectedRoute permission='upwork:create'>
+										<UpworkClientProfileForm mode='create' />
+									</ProtectedRoute>
+								}
+							/>
+							<Route
+								path='/upwork/client-profiles/:id/edit'
+								element={
+									<ProtectedRoute permission='upwork:update'>
+										<UpworkClientProfileForm mode='edit' />
+									</ProtectedRoute>
+								}
+							/>
+							<Route
+								path='/upwork/positions'
+								element={
+									<ProtectedRoute permission='upwork:view'>
+										<UpworkPositions />
+									</ProtectedRoute>
+								}
+							/>
+							<Route
+								path='/upwork/positions/new'
+								element={
+									<ProtectedRoute permission='upwork:create'>
+										<UpworkPositionForm mode='create' />
+									</ProtectedRoute>
+								}
+							/>
+							<Route
+								path='/upwork/positions/:id/edit'
+								element={
+									<ProtectedRoute permission='upwork:update'>
+										<UpworkPositionForm mode='edit' />
 									</ProtectedRoute>
 								}
 							/>
