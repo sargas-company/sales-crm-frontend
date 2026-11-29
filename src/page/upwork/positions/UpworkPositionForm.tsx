@@ -39,6 +39,7 @@ import {
 	useGetUpworkPositionQuery,
 	useListUpworkClientProfilesQuery,
 	useListUpworkKeywordsQuery,
+	useListUpworkPositionsQuery,
 	useListUpworkProfilesQuery,
 	useUpdateUpworkKeywordMutation,
 	useUpdateUpworkPositionMutation,
@@ -313,6 +314,30 @@ const UpworkPositionForm = ({ mode }: Props) => {
 		() => new Map(keywords.map((k) => [k.id, k])),
 		[keywords],
 	)
+
+	/* One row per (date, dev, client, keyword) — enforced server-side.
+	 * Pre-load already-recorded keyword ids for the chosen context so
+	 * the prefill and "+ add existing" picker hide them instead of
+	 * letting the user queue a submission that the server will 409 on. */
+	const { data: existingPositions = [] } = useListUpworkPositionsQuery(
+		{
+			developerProfileId: createState.developerProfileId,
+			clientProfileId: createState.clientProfileId,
+			from: createState.date,
+			to: createState.date,
+		},
+		{
+			skip:
+				isEdit ||
+				!createState.developerProfileId ||
+				!createState.clientProfileId ||
+				!createState.date,
+		},
+	)
+	const alreadyRecordedKeywordIds = useMemo(
+		() => new Set(existingPositions.map((p) => p.keywordId)),
+		[existingPositions],
+	)
 	const [createKeyword, { isLoading: creatingKw }] =
 		useCreateUpworkKeywordMutation()
 	const [updateKeyword] = useUpdateUpworkKeywordMutation()
@@ -320,26 +345,42 @@ const UpworkPositionForm = ({ mode }: Props) => {
 		useBulkUpsertUpworkPositionsMutation()
 
 	/* Pre-fill every active keyword as a row with empty position when
-	 * the dev is first picked — matches snapshot's prefill, surfaces
-	 * the whole catalogue so nothing silently falls off. */
+	 * the (date, dev, client) context is first assembled — matches
+	 * snapshot's prefill but with the one-per-(date, dev, client,
+	 * keyword) rule applied client-side: anything already recorded for
+	 * this context is excluded from the prefill (the user can't
+	 * duplicate it, server would 409). Re-prefills from scratch when
+	 * any axis of the context changes. */
+	const contextKey =
+		isEdit || !createState.developerProfileId
+			? ''
+			: `${createState.date}|${createState.developerProfileId}|${createState.clientProfileId}`
+
 	useEffect(() => {
 		if (isEdit || !createState.developerProfileId) return
-		if (prefillAppliedFor === createState.developerProfileId) return
+		if (prefillAppliedFor === contextKey) return
 		if (keywords.length === 0) {
-			setPrefillAppliedFor(createState.developerProfileId)
+			setPrefillAppliedFor(contextKey)
+			setCreateState((prev) => ({ ...prev, positions: [] }))
 			return
 		}
 		setCreateState((prev) => ({
 			...prev,
-			positions:
-				prev.positions.length > 0
-					? prev.positions
-					: keywords
-							.filter((k) => k.isActive)
-							.map((k) => ({ keywordId: k.id, position: '' })),
+			positions: keywords
+				.filter(
+					(k) => k.isActive && !alreadyRecordedKeywordIds.has(k.id),
+				)
+				.map((k) => ({ keywordId: k.id, position: '' })),
 		}))
-		setPrefillAppliedFor(createState.developerProfileId)
-	}, [isEdit, createState.developerProfileId, keywords, prefillAppliedFor])
+		setPrefillAppliedFor(contextKey)
+	}, [
+		isEdit,
+		createState.developerProfileId,
+		keywords,
+		prefillAppliedFor,
+		contextKey,
+		alreadyRecordedKeywordIds,
+	])
 
 	const setCreateField = <K extends keyof CreateFormState>(
 		k: K,
@@ -393,8 +434,14 @@ const UpworkPositionForm = ({ mode }: Props) => {
 		[createState.positions],
 	)
 	const availableKeywords = useMemo(
-		() => keywords.filter((k) => k.isActive && !usedKeywordIds.has(k.id)),
-		[keywords, usedKeywordIds],
+		() =>
+			keywords.filter(
+				(k) =>
+					k.isActive &&
+					!usedKeywordIds.has(k.id) &&
+					!alreadyRecordedKeywordIds.has(k.id),
+			),
+		[keywords, usedKeywordIds, alreadyRecordedKeywordIds],
 	)
 
 	const addExistingKeyword = (keywordId: string) => {
@@ -699,12 +746,15 @@ const UpworkPositionForm = ({ mode }: Props) => {
 							<SectionHead
 								num='02'
 								title='Positions'
-								hint='Pick from the developer keywords, or type a new phrase and hit Add. Star marks the primary. Rows with empty position are skipped.'
+								hint='One row per (date, developer, client, keyword) — anything already recorded for this context is hidden. Pick from the developer keywords, or type a new phrase and hit Add. Star marks the primary. Rows with empty position are skipped.'
 							/>
 
 							{createState.positions.length === 0 ? (
 								<Empty>
-									No rows yet — add an existing keyword below, or create a new one.
+									{alreadyRecordedKeywordIds.size > 0 &&
+									availableKeywords.length === 0
+										? `All keywords for this date / developer / client are already recorded. Edit those entries from the list, or add a new keyword below.`
+										: 'No rows yet — add an existing keyword below, or create a new one.'}
 								</Empty>
 							) : (
 								<PositionsBlock>
@@ -869,9 +919,9 @@ const UpworkPositionForm = ({ mode }: Props) => {
 						<FootBar $dark={isDark}>
 							<FootLeft $dark={isDark}>
 								<DotMini />
-								Submitting creates one entry per filled row. Existing entries
-								for the same date / developer / client / keyword are
-								overwritten.
+								One entry per filled row. The date / developer / client /
+								keyword combination is unique — keywords already recorded
+								for this context are hidden from the picker.
 							</FootLeft>
 							<FootActions>
 								<PrimaryGhostButton
