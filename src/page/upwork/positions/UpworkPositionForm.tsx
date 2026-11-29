@@ -181,7 +181,7 @@ const AddSelectCell = styled.div`
  * a visible scrollbar so the overflow is obvious. */
 const CompactSelectDropdownStyle = createGlobalStyle`
   .select-portal {
-    max-height: 260px !important;
+    max-height: 170px !important;
     overflow-y: auto !important;
     scrollbar-gutter: stable;
     scrollbar-width: thin;
