@@ -126,11 +126,23 @@ export interface UpworkAnalytics {
 		invites: number
 		directMessages: number
 	}>
-	positionsWeekly: Array<{
-		weekStart: string
-		byPhrase: Record<string, number>
+	/* Daily position rows (from UpworkPosition, NOT snapshots) that
+	 * feed the "Position per phrase" chart. Frontend picks a phrase
+	 * and groups rows by clientProfileId for per-client lines. */
+	positionsDaily: Array<{
+		date: string
+		clientProfileId: string
+		phrase: string
+		position: number
 	}>
-	titlePhrases: string[]
+	positionClients: Array<{
+		id: string
+		firstName: string
+		lastName: string | null
+		country: string | null
+		name: string
+	}>
+	positionPhrases: string[]
 	changeLogMarkers: Array<{ date: string; section: string; note: string }>
 	viewsPerInvite4w: {
 		value: number | null

@@ -54,6 +54,7 @@ import {
 	useListUpworkProfilesQuery,
 	useListUpworkSnapshotsQuery,
 } from '../../../store/upwork/upworkApi'
+import { locationFlag } from '../../../utils/location'
 
 const Root = styled.div`
 	display: flex;
@@ -326,6 +327,216 @@ const MiniChart = ({
 		</div>
 	)
 }
+
+interface PositionsMultiLineChartProps {
+	series: Array<{
+		clientId: string
+		clientName: string
+		country: string | null
+		points: Array<{ date: string; position: number }>
+	}>
+	markers: MarkerSpec[]
+}
+
+/* Multi-line daily Position chart. One <Line /> per client profile;
+ * X axis is the union of recorded dates; Y axis is reversed because
+ * a lower rank is better. Missing points for a client are connected
+ * so a sparse recorder still reads as a clean line. Change-log
+ * markers appear as vertical dashed references, same as elsewhere. */
+const PositionsMultiLineChart = ({
+	series,
+	markers,
+}: PositionsMultiLineChartProps) => {
+	const data = useMemo(() => {
+		const dateSet = new Set<string>()
+		for (const s of series) for (const p of s.points) dateSet.add(p.date)
+		const dates = Array.from(dateSet).sort()
+		return dates.map((date) => {
+			const row: Record<string, string | number> = { weekStart: date }
+			for (const s of series) {
+				const hit = s.points.find((p) => p.date === date)
+				if (hit) row[s.clientId] = hit.position
+			}
+			return row
+		})
+	}, [series])
+
+	const points = data.length
+	const inRange = (iso: string) =>
+		data.length > 0 && iso >= String(data[0].weekStart) &&
+		iso <= String(data[data.length - 1].weekStart)
+	const visibleMarkers = markers.filter((m) => inRange(m.date))
+
+	return (
+		<>
+			<LegendRow>
+				{series.map((s, i) => (
+					<LegendItem key={s.clientId} $c={CHART_COLORS[i % CHART_COLORS.length]}>
+						{locationFlag(s.country)}
+						{s.clientName}
+					</LegendItem>
+				))}
+			</LegendRow>
+			<div style={{ width: '100%', height: 320 }}>
+				<ResponsiveContainer>
+					<LineChart data={data} margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
+						<CartesianGrid strokeDasharray='3 3' stroke={T.divider} vertical={false} />
+						<XAxis
+							dataKey='weekStart'
+							stroke={T.divider}
+							tick={{ fill: T.textSecondary, fontSize: 11, fontWeight: 600 }}
+							tickLine={false}
+							axisLine={{ stroke: T.divider }}
+							height={28}
+							dy={6}
+							interval={calcTickInterval(points)}
+							minTickGap={12}
+							tickFormatter={(iso: string) => formatWeekTick(iso, points)}
+						/>
+						<YAxis
+							stroke={T.divider}
+							tick={{ fill: T.textSecondary, fontSize: 11, fontWeight: 600 }}
+							tickLine={false}
+							axisLine={{ stroke: T.divider }}
+							width={42}
+							allowDecimals={false}
+							reversed
+							domain={['auto', 'auto']}
+						/>
+						<RechartsTooltip
+							cursor={{ stroke: T.divider }}
+							content={<PositionsLineTooltip series={series} />}
+						/>
+						{visibleMarkers.map((m, i) => (
+							<ReferenceLine
+								key={`${m.date}-${i}`}
+								x={m.date}
+								stroke={T.textMuted}
+								strokeDasharray='4 3'
+								strokeOpacity={0.55}
+							/>
+						))}
+						{series.map((s, i) => (
+							<Line
+								key={s.clientId}
+								type='monotone'
+								dataKey={s.clientId}
+								stroke={CHART_COLORS[i % CHART_COLORS.length]}
+								strokeWidth={2}
+								dot={{ r: 3 }}
+								activeDot={{ r: 5 }}
+								connectNulls
+								isAnimationActive
+								animationDuration={500}
+							/>
+						))}
+					</LineChart>
+				</ResponsiveContainer>
+			</div>
+		</>
+	)
+}
+
+interface PositionsLineTooltipProps {
+	active?: boolean
+	label?: string
+	payload?: Array<{ dataKey: string; value: number | null; color: string }>
+	series: PositionsMultiLineChartProps['series']
+}
+
+/* Tooltip reuses the Upwork tooltip visual language (box, animation).
+ * Rows are sorted by rank so the best client is on top. */
+const PositionsLineTooltip = ({
+	active,
+	label,
+	payload,
+	series,
+}: PositionsLineTooltipProps) => {
+	if (!active || !payload || payload.length === 0) return null
+	const nameById = new Map(series.map((s) => [s.clientId, s]))
+	const rows = payload
+		.filter((p) => typeof p.value === 'number' && p.value > 0)
+		.map((p) => ({
+			clientId: p.dataKey,
+			value: p.value as number,
+			color: p.color,
+			meta: nameById.get(p.dataKey),
+		}))
+		.sort((a, b) => a.value - b.value)
+	if (rows.length === 0) return null
+	return (
+		<PositionsTipBox>
+			<div className='hd'>{label}</div>
+			<div className='rows'>
+				{rows.map((r) => (
+					<div key={r.clientId} className='row'>
+						<span className='dot' style={{ background: r.color }} />
+						<span className='k'>
+							{r.meta?.country ? (
+								<span className='flag'>{locationFlag(r.meta.country)}</span>
+							) : null}
+							{r.meta?.clientName ?? 'Unknown'}
+						</span>
+						<span className='v'>{r.value}</span>
+					</div>
+				))}
+			</div>
+		</PositionsTipBox>
+	)
+}
+
+const PositionsTipBox = styled.div`
+	min-width: 210px;
+	background: ${T.cardBg};
+	border: 1px solid ${T.border};
+	border-radius: 14px;
+	box-shadow:
+		0 1px 2px rgba(15, 23, 42, 0.06),
+		0 16px 40px -14px rgba(15, 23, 42, 0.24);
+	padding: 12px 14px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	.hd {
+		font-size: 11px;
+		font-weight: 800;
+		letter-spacing: 1px;
+		text-transform: uppercase;
+		color: ${T.textSecondary};
+	}
+	.rows {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.row {
+		display: grid;
+		grid-template-columns: 10px 1fr auto;
+		align-items: center;
+		gap: 8px;
+		font-size: 12.5px;
+	}
+	.dot {
+		width: 10px;
+		height: 10px;
+		border-radius: 999px;
+	}
+	.k {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		color: ${T.textPrimary};
+		font-weight: 600;
+	}
+	.flag {
+		font-size: 13px;
+	}
+	.v {
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+		color: ${T.textStrong};
+	}
+`
 
 /* Mirror of HeatmapTooltip's entry animation — same keyframe, same
  * timing, so the Upwork page tooltips feel identical to the Sales
@@ -746,38 +957,81 @@ const UpworkAnalyticsPage = () => {
 		)
 	}, [snapshots])
 
-	/* Weekly position series for the Position chart — always scoped
-	 * to a single phrase (the selector no longer has an "average"
-	 * option). Zero is impossible as a real rank, so ≤ 0 rows drop
-	 * out. Empty series = the phrase has no records in the current
-	 * range. */
-	const positionSeries = useMemo(() => {
+	/* Per-client daily position series for the Position chart. One
+	 * line per client profile that recorded the selected phrase in
+	 * range; each line is a chronological [{date, position}] array.
+	 * Rows where position ≤ 0 drop out (not a real rank). */
+	const positionSeriesByClient = useMemo(() => {
 		if (!analytics || !positionsPhrase)
-			return [] as Array<{ weekStart: string; position: number }>
-		return analytics.positionsWeekly
-			.map((w) => {
-				const v = w.byPhrase[positionsPhrase]
-				if (!v || v <= 0) return null
-				return { weekStart: w.weekStart, position: v }
+			return [] as Array<{
+				clientId: string
+				clientName: string
+				country: string | null
+				points: Array<{ date: string; position: number }>
+			}>
+		const clientNameById = new Map(
+			analytics.positionClients.map((c) => [c.id, c] as const),
+		)
+		const byClient = new Map<
+			string,
+			Array<{ date: string; position: number }>
+		>()
+		for (const row of analytics.positionsDaily) {
+			if (row.phrase !== positionsPhrase) continue
+			if (!row.position || row.position <= 0) continue
+			let arr = byClient.get(row.clientProfileId)
+			if (!arr) {
+				arr = []
+				byClient.set(row.clientProfileId, arr)
+			}
+			arr.push({ date: row.date, position: row.position })
+		}
+		return Array.from(byClient.entries())
+			.map(([clientId, points]) => {
+				const c = clientNameById.get(clientId)
+				return {
+					clientId,
+					clientName: c?.name ?? 'Unknown client',
+					country: c?.country ?? null,
+					points: points.sort((a, b) => a.date.localeCompare(b.date)),
+				}
 			})
-			.filter((x): x is { weekStart: string; position: number } => x != null)
+			.sort((a, b) => a.clientName.localeCompare(b.clientName))
 	}, [analytics, positionsPhrase])
-	const currentPosition = positionSeries.at(-1)?.position ?? null
 
-	/* Auto-pick the first title phrase as soon as analytics shows up,
-	 * so the chart isn't empty on first render when the URL didn't
-	 * carry ?phrase=. Switching profile wipes the previous selection
-	 * (that phrase likely doesn't exist on the new profile). */
+	/* Latest recorded position across all clients for the selected
+	 * phrase — surfaced in the "current" KPI tile. */
+	const currentPosition = useMemo(() => {
+		if (!analytics || !positionsPhrase) return null
+		let bestDate = ''
+		let bestVal: number | null = null
+		for (const row of analytics.positionsDaily) {
+			if (row.phrase !== positionsPhrase) continue
+			if (!row.position || row.position <= 0) continue
+			if (row.date > bestDate) {
+				bestDate = row.date
+				bestVal = row.position
+			}
+		}
+		return bestVal
+	}, [analytics, positionsPhrase])
+
+	/* Auto-pick the first phrase that has daily-position data as
+	 * soon as analytics shows up, so the chart isn't empty on first
+	 * render when the URL didn't carry ?phrase=. Switching profile
+	 * wipes the previous selection (that phrase likely has no data
+	 * on the new profile). */
 	useEffect(() => {
 		if (!analytics) return
-		if (positionsPhrase && analytics.titlePhrases.includes(positionsPhrase)) return
-		if (analytics.titlePhrases.length > 0) {
-			setPositionsPhrase(analytics.titlePhrases[0])
+		if (positionsPhrase && analytics.positionPhrases.includes(positionsPhrase))
+			return
+		if (analytics.positionPhrases.length > 0) {
+			setPositionsPhrase(analytics.positionPhrases[0])
 		} else {
 			setPositionsPhrase('')
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [analytics?.profile.id, analytics?.titlePhrases.join('|')])
+	}, [analytics?.profile.id, analytics?.positionPhrases.join('|')])
 
 	/* Smooth-scroll to the Position chart when the URL carries the
 	 * #positions-chart hash. Runs once per mount after the analytics
@@ -1052,7 +1306,7 @@ const UpworkAnalyticsPage = () => {
 					<div ref={positionsChartRef} id='positions-chart'>
 						<SectionCard
 							title='Position per phrase'
-							hint='Pick a phrase to see its weekly rank. Deep-links from snapshots arrive with the phrase already selected.'
+							hint='Daily rank (from the Positions entity), one line per client profile. Lower is better.'
 						>
 							<ChartWrap>
 								<PhraseSelectorRow>
@@ -1062,37 +1316,30 @@ const UpworkAnalyticsPage = () => {
 										onChange={(e) => setPositionsPhrase(e.target.value)}
 									>
 										{positionsPhrase &&
-											!analytics.titlePhrases.includes(positionsPhrase) && (
+											!analytics.positionPhrases.includes(positionsPhrase) && (
 												<option value={positionsPhrase}>
 													{positionsPhrase} (no data in range)
 												</option>
 											)}
-										{analytics.titlePhrases.map((p) => (
+										{analytics.positionPhrases.map((p) => (
 											<option key={p} value={p}>
 												{p}
 											</option>
 										))}
 									</InlineSelect>
 								</PhraseSelectorRow>
-								{positionSeries.length === 0 ? (
+								{positionSeriesByClient.length === 0 ? (
 									<EmptyChart>
-										{analytics.titlePhrases.length === 0
-											? 'This profile has no tracked phrases in the selected range.'
-											: 'No snapshots in this range recorded this phrase.'}
+										{analytics.positionPhrases.length === 0
+											? 'This profile has no daily positions recorded in the selected range.'
+											: 'No positions recorded for this phrase in range.'}
 									</EmptyChart>
 								) : (
-									<SmallMultiples>
-										<MiniChart
-											key={`position-phrase-${resetKey}-${positionsPhrase}`}
-											label={`Position · ${positionsPhrase}`}
-											color='#2563eb'
-											data={positionSeries}
-											dataKey='position'
-											markers={analytics.changeLogMarkers}
-											showX
-											kind='area'
-										/>
-									</SmallMultiples>
+									<PositionsMultiLineChart
+										key={`position-phrase-${resetKey}-${positionsPhrase}`}
+										series={positionSeriesByClient}
+										markers={analytics.changeLogMarkers}
+									/>
 								)}
 							</ChartWrap>
 						</SectionCard>
