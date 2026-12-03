@@ -600,19 +600,15 @@ const FinancialAnalyticsPage = () => {
 										Revenue minus salary cost per fiscal month (cash-basis).
 									</PanelSub>
 								</div>
-								{monthlyPnl && (
+								{monthlyPnl && monthlyPnl.totals.marginPercent !== null && (
 									<AvgTag>
 										YTD{' '}
 										<strong>
 											{monthlyPnl.totals.margin >= 0 ? '' : '−'}
 											{formatMoneyCompact(Math.abs(monthlyPnl.totals.margin))}
 										</strong>
-										{monthlyPnl.totals.marginPercent !== null && (
-											<>
-												{' · '}
-												<strong>{monthlyPnl.totals.marginPercent.toFixed(1)}%</strong>
-											</>
-										)}
+										{' · '}
+										<strong>{monthlyPnl.totals.marginPercent.toFixed(1)}%</strong>
 									</AvgTag>
 								)}
 							</PanelHead>
@@ -1082,7 +1078,7 @@ type PnlRow = {
 	revenueReceived: number
 	revenuePipeline: number
 	salaryCost: number
-	margin: number
+	margin: number | null
 	marginPercent: number | null
 }
 
@@ -1347,15 +1343,17 @@ const MonthlyMarginRows = ({ data }: { data: PnlRow[] }) => {
 			</RowHead>
 			{data.map((m) => {
 				const empty = m.revenueReceived === 0 && m.salaryCost === 0
-				const negative = m.margin < 0
 				const revPct = (m.revenueReceived / max) * 100
 				const salPct = (m.salaryCost / max) * 100
-				/* Margin only makes sense when BOTH sides are present. If
-				 * revenue is 0 (no money came in) OR salary is 0 (payroll
-				 * not entered yet), the number is misleading — surface
-				 * the pending placeholder in both cells instead. */
-				const marginAvailable =
-					m.salaryCost > 0 && m.revenueReceived > 0
+				/* Margin / margin% availability is decided by the backend
+				 * (per-month rule): both come back null when salary is 0,
+				 * or when neither received nor incoming revenue exists.
+				 * When incoming (revenuePipeline) is non-zero it wins
+				 * over received as the basis, so margin shows up as a
+				 * forecast before cash lands. */
+				const marginAvailable = m.margin !== null
+				const marginValue = m.margin ?? 0
+				const negative = marginValue < 0
 				return (
 					<RowItem key={m.monthId} $dim={empty}>
 						<span className='mo'>{m.label}</span>
@@ -1388,18 +1386,18 @@ const MonthlyMarginRows = ({ data }: { data: PnlRow[] }) => {
 						</RowBarCell>
 						<span className='num'>
 							{!marginAvailable ? (
-								<EmptyPill title='Salary not entered — margin pending'>
+								<EmptyPill title='No margin — salary or revenue missing'>
 									<span />
 									<span />
 									<span />
 								</EmptyPill>
 							) : (
-								<MarginPill $negative={negative} $zero={m.margin === 0}>
-									{m.margin !== 0 && (
+								<MarginPill $negative={negative} $zero={marginValue === 0}>
+									{marginValue !== 0 && (
 										<span className='sgn'>{negative ? '−' : '+'}</span>
 									)}
 									<span className='cur'>$</span>
-									<AnimatedMoneyDigits value={m.margin} />
+									<AnimatedMoneyDigits value={marginValue} />
 								</MarginPill>
 							)}
 						</span>

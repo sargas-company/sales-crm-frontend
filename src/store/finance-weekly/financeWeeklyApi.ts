@@ -271,7 +271,11 @@ export interface AnalyticsMonthlyPnlRow {
 	revenueReceived: number
 	revenuePipeline: number
 	salaryCost: number
-	margin: number
+	/* Both null when the per-month rule hides the pair: salaryCost
+	 * is 0, or both revenuePipeline and revenueReceived are 0.
+	 * Otherwise the basis prefers revenuePipeline (incoming) when
+	 * non-zero, else revenueReceived. */
+	margin: number | null
 	marginPercent: number | null
 	headcount: number
 }
