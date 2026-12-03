@@ -428,7 +428,23 @@ const PositionsMultiLineChart = ({
 								connectNulls
 								isAnimationActive
 								animationDuration={500}
-							/>
+							>
+								<LabelList
+									dataKey={s.clientId}
+									position='top'
+									offset={10}
+									style={{
+										fontSize: 10.5,
+										fontWeight: 700,
+										fontFamily:
+											"'JetBrains Mono', ui-monospace, monospace",
+										fill: CHART_COLORS[i % CHART_COLORS.length],
+										paintOrder: 'stroke',
+										stroke: T.cardBg,
+										strokeWidth: 3,
+									}}
+								/>
+							</Line>
 						))}
 					</LineChart>
 				</ResponsiveContainer>
