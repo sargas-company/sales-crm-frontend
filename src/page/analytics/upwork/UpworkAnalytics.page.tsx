@@ -369,14 +369,19 @@ const PositionsMultiLineChart = ({
 
 	return (
 		<>
-			<LegendRow>
+			<ChartLegendRow>
 				{series.map((s, i) => (
-					<LegendItem key={s.clientId} $c={CHART_COLORS[i % CHART_COLORS.length]}>
-						{locationFlag(s.country)}
-						{s.clientName}
-					</LegendItem>
+					<ChartLegendItem
+						key={s.clientId}
+						$c={CHART_COLORS[i % CHART_COLORS.length]}
+					>
+						{s.country && (
+							<span className='flag'>{locationFlag(s.country)}</span>
+						)}
+						<span className='nm'>{s.clientName}</span>
+					</ChartLegendItem>
 				))}
-			</LegendRow>
+			</ChartLegendRow>
 			<div style={{ width: '100%', height: 320 }}>
 				<ResponsiveContainer>
 					<LineChart data={data} margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
@@ -432,16 +437,18 @@ const PositionsMultiLineChart = ({
 								<LabelList
 									dataKey={s.clientId}
 									position='top'
-									offset={10}
+									offset={14}
 									style={{
-										fontSize: 10.5,
-										fontWeight: 700,
+										fontSize: 13,
+										fontWeight: 800,
 										fontFamily:
-											"'JetBrains Mono', ui-monospace, monospace",
+											"'Bricolage Grotesque', 'Inter', system-ui, sans-serif",
+										letterSpacing: '-0.2px',
+										fontVariantNumeric: 'tabular-nums',
 										fill: CHART_COLORS[i % CHART_COLORS.length],
 										paintOrder: 'stroke',
 										stroke: T.cardBg,
-										strokeWidth: 3,
+										strokeWidth: 4,
 									}}
 								/>
 							</Line>
@@ -724,25 +731,34 @@ const ChartHeader = styled.div`
 		color: ${T.textSecondary};
 	}
 `
-const LegendRow = styled.div`
+const ChartLegendRow = styled.div`
 	display: flex;
 	flex-wrap: wrap;
-	gap: 12px;
-	margin: 4px 0 10px;
+	gap: 8px 16px;
+	margin: 6px 2px 14px 46px;
 `
-const LegendItem = styled.span<{ $c: string }>`
+const ChartLegendItem = styled.span<{ $c: string }>`
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	font-size: 11.5px;
-	color: ${T.textSecondary};
-	font-weight: 600;
+	gap: 8px;
+	font-size: 13px;
+	color: ${T.textStrong};
+	font-weight: 700;
+	line-height: 1;
 	&::before {
 		content: '';
-		width: 10px;
-		height: 10px;
+		width: 12px;
+		height: 12px;
 		border-radius: 999px;
 		background: ${(p) => p.$c};
+		flex-shrink: 0;
+	}
+	.flag {
+		font-size: 15px;
+		line-height: 1;
+	}
+	.nm {
+		letter-spacing: -0.1px;
 	}
 `
 const EmptyChart = styled.div`
