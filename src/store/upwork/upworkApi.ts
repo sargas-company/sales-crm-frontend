@@ -461,14 +461,14 @@ export const upworkApi = baseApi.injectEndpoints({
 				method: 'PATCH',
 				body: patch,
 			}),
-			invalidatesTags: ['UpworkClientProfile', 'UpworkPosition'],
+			invalidatesTags: ['UpworkClientProfile', 'UpworkPosition', 'UpworkAnalytics'],
 		}),
 		deleteUpworkClientProfile: builder.mutation<void, string>({
 			query: (id) => ({
 				url: `/upwork/client-profiles/${id}`,
 				method: 'DELETE',
 			}),
-			invalidatesTags: ['UpworkClientProfile'],
+			invalidatesTags: ['UpworkClientProfile', 'UpworkAnalytics'],
 		}),
 
 		/* Daily position entries. One row per (date, developer,
@@ -509,7 +509,7 @@ export const upworkApi = baseApi.injectEndpoints({
 				method: 'POST',
 				body,
 			}),
-			invalidatesTags: ['UpworkPosition'],
+			invalidatesTags: ['UpworkPosition', 'UpworkAnalytics'],
 		}),
 		/* Batch upsert — one call per (date, dev, client) with N
 		 * (keyword, position) rows. Upserts by the unique quadruple so
@@ -528,7 +528,7 @@ export const upworkApi = baseApi.injectEndpoints({
 				method: 'POST',
 				body,
 			}),
-			invalidatesTags: ['UpworkPosition'],
+			invalidatesTags: ['UpworkPosition', 'UpworkAnalytics'],
 		}),
 		updateUpworkPosition: builder.mutation<
 			UpworkPosition,
@@ -548,11 +548,11 @@ export const upworkApi = baseApi.injectEndpoints({
 				method: 'PATCH',
 				body: patch,
 			}),
-			invalidatesTags: ['UpworkPosition'],
+			invalidatesTags: ['UpworkPosition', 'UpworkAnalytics'],
 		}),
 		deleteUpworkPosition: builder.mutation<void, string>({
 			query: (id) => ({ url: `/upwork/positions/${id}`, method: 'DELETE' }),
-			invalidatesTags: ['UpworkPosition'],
+			invalidatesTags: ['UpworkPosition', 'UpworkAnalytics'],
 		}),
 	}),
 })
