@@ -5,8 +5,7 @@ import axiosBaseQuery from './axiosBaseQuery'
  * callers can always build URLs as `${API_BASE_URL}/some/path`
  * without producing `//` double-slash joins (which the backend
  * rejects as 404). */
-const RAW_API_URL =
-	import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+const RAW_API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 export const API_BASE_URL = RAW_API_URL.replace(/\/+$/, '')
 
 export const baseApi = createApi({
@@ -14,6 +13,7 @@ export const baseApi = createApi({
 	baseQuery: axiosBaseQuery,
 	tagTypes: [
 		'Proposal',
+		'ProposalFollowup',
 		'Lead',
 		'Account',
 		'Platform',

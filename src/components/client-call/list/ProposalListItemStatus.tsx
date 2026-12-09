@@ -6,6 +6,10 @@ const statusColor: Record<ProposalStatus, string> = {
 	Sent: 'info',
 	Viewed: '#9155FD',
 	Replied: 'success',
+	Suspended: '#ED6C02',
+	Closed: '#64748B',
+	Won: '#0F9D58',
+	Lost: '#B00020',
 }
 
 const ProposalListItemStatus = ({ itemStatus }: { itemStatus: ProposalStatus }) => (

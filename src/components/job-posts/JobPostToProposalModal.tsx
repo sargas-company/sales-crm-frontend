@@ -6,7 +6,7 @@ import { useToast } from '../../context/toast/ToastContext'
 interface Props {
 	id: string
 	onClose: () => void
-	onSuccess: () => void
+	onSuccess: (proposalId: string) => void
 }
 
 const JobPostToProposalModal = ({ id, onClose, onSuccess }: Props) => {
@@ -15,9 +15,9 @@ const JobPostToProposalModal = ({ id, onClose, onSuccess }: Props) => {
 
 	const handleConfirm = async () => {
 		try {
-			await convert(id).unwrap()
+			const created = await convert(id).unwrap()
 			showToast('Proposal created successfully', 'success')
-			onSuccess()
+			onSuccess(created.id)
 			onClose()
 		} catch (err: any) {
 			const status = err?.status

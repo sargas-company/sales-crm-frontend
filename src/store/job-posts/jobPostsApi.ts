@@ -50,12 +50,13 @@ export const jobPostsApi = baseApi.injectEndpoints({
 			providesTags: (_, __, id) => [{ type: 'JobPost', id }],
 		}),
 
-		convertJobPostToProposal: builder.mutation<unknown, string>({
+		convertJobPostToProposal: builder.mutation<{ id: string }, string>({
 			query: (id) => ({
 				url: `/job-posts/${id}/to-proposal`,
 				method: 'POST',
 				body: { proposalType: 'Bid', boosted: false, connects: 0, boostedConnects: 0 },
 			}),
+			invalidatesTags: (_, __, id) => ['Proposal', { type: 'JobPost', id }, 'JobPost'],
 		}),
 
 		deleteJobPost: builder.mutation<void, string>({

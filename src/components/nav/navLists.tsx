@@ -10,6 +10,7 @@ import {
 	ReceiptLongOutlined,
 	AssignmentOutlined,
 	WorkOutlineOutlined,
+	DescriptionOutlined,
 	TuneOutlined,
 	PhoneOutlined,
 	GridViewOutlined,
@@ -50,6 +51,7 @@ import {
 	EditNoteOutlined,
 	CameraAltOutlined,
 	BusinessCenterOutlined,
+	CalculateOutlined,
 	LeaderboardOutlined,
 } from '@mui/icons-material'
 import { ReactNode } from 'react'
@@ -96,17 +98,21 @@ const navList: NavOptions[] = [
 				<WorkspacePremiumOutlined />,
 				'upwork_analytics:view'
 			),
+			format('Proposals', '/dashboards/proposals', <DescriptionOutlined />, 'proposals:view'),
 		],
 	},
-	// Proposals, Accounts, Platforms are hidden from the menu while
-	// Sales is parked (we're only running Job Posts today). Code,
-	// routes, data and FKs stay intact — the entries will be restored
-	// or re-grouped if those surfaces come back.
 	{
-		label: 'Job Posts',
-		path: '/job-posts/list/?status=any',
-		icon: <WorkOutlineOutlined />,
-		permission: 'job_posts:view',
+		parent: formatGroupButton('Proposals', <BusinessCenterOutlined />, '/proposal'),
+		childrens: [
+			format('List', '/proposal/list/', <ListAltOutlined />, 'proposals:view'),
+			format(
+				'Job Posts',
+				'/job-posts/list/?status=any',
+				<WorkOutlineOutlined />,
+				'job_posts:view'
+			),
+			format('Calculator', '/proposal/calculator', <CalculateOutlined />, 'proposals:view'),
+		],
 	},
 	{
 		parent: formatGroupButton('Sales', <PeopleOutlined />, '/leads'),
@@ -196,12 +202,7 @@ const navList: NavOptions[] = [
 		permission: 'phone_numbers:view',
 		childrens: [
 			format('Numbers', '/phone-numbers', <PhoneAndroidOutlined />, 'phone_numbers:view'),
-			format(
-				'Board',
-				'/phone-numbers/board',
-				<GridViewOutlined />,
-				'phone_numbers:view'
-			),
+			format('Board', '/phone-numbers/board', <GridViewOutlined />, 'phone_numbers:view'),
 			format(
 				'Service Assignments',
 				'/phone-numbers/assignments',
@@ -222,12 +223,17 @@ const navList: NavOptions[] = [
 		permission: 'upwork:view',
 		childrens: [
 			format('Profiles', '/upwork/profiles', <AccountCircleOutlined />, 'upwork:view'),
-			format('Client Profiles', '/upwork/client-profiles', <BusinessCenterOutlined />, 'upwork:view'),
+			format(
+				'Client Profiles',
+				'/upwork/client-profiles',
+				<BusinessCenterOutlined />,
+				'upwork:view'
+			),
 			format('Positions', '/upwork/positions', <LeaderboardOutlined />, 'upwork:view'),
 			format('Snapshots', '/upwork/snapshots', <CameraAltOutlined />, 'upwork_analytics:view'),
 			format('Reminders', '/upwork/reminders', <NotificationsActiveOutlined />, 'upwork:view'),
 			format('Change Log', '/upwork/change-log', <EditNoteOutlined />, 'upwork:view'),
-			],
+		],
 	},
 ]
 
@@ -260,11 +266,7 @@ export const secondaryNavList: NavOptions[] = [
 		permission: 'file_manager:view',
 		childrens: [
 			format('Finder', '/file-manager', <FolderOutlined />),
-			format(
-				'Portal Users',
-				'/file-manager/portal-users',
-				<PeopleOutlined />,
-			),
+			format('Portal Users', '/file-manager/portal-users', <PeopleOutlined />),
 		],
 	},
 	{

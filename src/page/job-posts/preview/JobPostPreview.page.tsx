@@ -1,10 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-	useLocation,
-	useNavigate,
-	useParams,
-	useSearchParams,
-} from 'react-router-dom'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import styled, { keyframes } from 'styled-components'
 import {
 	ArrowBackRounded,
@@ -207,10 +202,7 @@ function navStackRead(sig: string): string[] {
 }
 function navStackWrite(sig: string, stack: string[]): void {
 	try {
-		sessionStorage.setItem(
-			`${NAV_STACK_SESSION_KEY}:${sig}`,
-			JSON.stringify(stack.slice(-50)),
-		)
+		sessionStorage.setItem(`${NAV_STACK_SESSION_KEY}:${sig}`, JSON.stringify(stack.slice(-50)))
 	} catch {
 		/* quota or private window — Prev falls back to backend keyset */
 	}
@@ -256,10 +248,7 @@ function flagEmoji(country: string | null | undefined): string {
 	if (!country || country.length !== 2) return ''
 	const code = country.toUpperCase()
 	if (!/^[A-Z]{2}$/.test(code)) return ''
-	return String.fromCodePoint(
-		0x1f1e6 + code.charCodeAt(0) - 65,
-		0x1f1e6 + code.charCodeAt(1) - 65,
-	)
+	return String.fromCodePoint(0x1f1e6 + code.charCodeAt(0) - 65, 0x1f1e6 + code.charCodeAt(1) - 65)
 }
 
 /* Build a budget string for the sidebar from the normalised Phase A
@@ -297,9 +286,7 @@ function prettyKey(k: string): string {
 /* Split a budget string like `$40–$60/hr` into the headline amount
  * and its unit suffix, so the sidebar can render the amount large
  * and the `/hr` quieter. Fixed-price strings have no suffix. */
-function splitBudgetDisplay(
-	formatted: string | null,
-): { main: string; suffix: string | null } {
+function splitBudgetDisplay(formatted: string | null): { main: string; suffix: string | null } {
 	if (!formatted) return { main: '—', suffix: null }
 	const m = formatted.match(/^(.*?)(\s*\/\s*hr)\s*$/i)
 	if (!m) return { main: formatted, suffix: null }
@@ -312,7 +299,7 @@ function splitBudgetDisplay(
  * label from a `null` or unexpected value. */
 function contractModeLabel(
 	contractType?: string | null,
-	budgetType?: string | null,
+	budgetType?: string | null
 ): string | null {
 	const src = (contractType || budgetType || '').toLowerCase()
 	if (src.includes('hourly')) return 'Hourly'
@@ -392,9 +379,7 @@ const CountRange = ({ text }: { text: string }) => {
 	)
 }
 
-function splitAmountUnit(
-	s: string | null | undefined,
-): { amount: string; unit: string | null } {
+function splitAmountUnit(s: string | null | undefined): { amount: string; unit: string | null } {
 	if (!s) return { amount: '—', unit: null }
 	const trimmed = s.trim()
 	const m = trimmed.match(/^([0-9][0-9\s–\-+]*)\s+(.+)$/)
@@ -406,7 +391,7 @@ function splitAmountUnit(
  * be rendered a notch smaller than the number itself. */
 function splitMoney(
 	amount: number | null | undefined,
-	symbol = '$',
+	symbol = '$'
 ): { sign: string; num: string } | null {
 	if (amount == null) return null
 	return { sign: symbol, num: amount.toLocaleString() }
@@ -414,9 +399,7 @@ function splitMoney(
 
 /* Split a percentage like "82%" into "82" + "%" so the % sign can
  * sit a notch smaller than the figure. */
-function splitPercent(
-	fraction: number | null | undefined,
-): { num: string; sign: string } | null {
+function splitPercent(fraction: number | null | undefined): { num: string; sign: string } | null {
 	if (fraction == null) return null
 	return { num: String(Math.round(fraction * 100)), sign: '%' }
 }
@@ -426,7 +409,7 @@ function splitPercent(
  * quieter secondary row. Returns null on empty / unparseable. */
 function splitDateTimeParts(
 	iso: string | null | undefined,
-	withSeconds = false,
+	withSeconds = false
 ): { time: string; date: string } | null {
 	if (!iso) return null
 	const d = new Date(iso)
@@ -471,9 +454,7 @@ const JobPostPreview = () => {
 	/* Back-nav: prefer the exact list URL we came from (preserves
 	 * pagination/search/sort/status). Falls back to the default list
 	 * URL when deep-linked / bookmarked / arrived from Discord. */
-	const backTo =
-		(location.state as { from?: string } | null)?.from ??
-		'/job-posts/list?status=any'
+	const backTo = (location.state as { from?: string } | null)?.from ?? '/job-posts/list?status=any'
 	const [searchParams] = useSearchParams()
 	const { showToast } = useToast()
 	const [showProposalModal, setShowProposalModal] = useState(false)
@@ -482,9 +463,8 @@ const JobPostPreview = () => {
 	/* Dev-only fixtures short-circuit for the demo-states route.
 	 * When id starts with `demo-` and we're in dev mode, bypass the
 	 * API entirely so visual verification doesn't need the backend. */
-	const isFixture =
-		import.meta.env.DEV && typeof id === 'string' && id.startsWith('demo-')
-	const fixturePost = isFixture ? JOB_POST_FIXTURES[id!] ?? null : null
+	const isFixture = import.meta.env.DEV && typeof id === 'string' && id.startsWith('demo-')
+	const fixturePost = isFixture ? (JOB_POST_FIXTURES[id!] ?? null) : null
 	const queryResult = useGetJobPostByIdQuery(id!, {
 		skip: !id || isFixture,
 		/* Always re-read when the component mounts or the id changes.
@@ -507,8 +487,7 @@ const JobPostPreview = () => {
 	 *      isLoading hasn't flipped to true yet. */
 	const isLoading = isFixture
 		? false
-		: queryResult.isLoading ||
-			(!queryResult.data && !queryResult.isError)
+		: queryResult.isLoading || (!queryResult.data && !queryResult.isError)
 	const isError = isFixture ? !fixturePost : queryResult.isError
 	const [markViewed] = useMarkJobPostViewedMutation()
 
@@ -518,12 +497,8 @@ const JobPostPreview = () => {
 			decision: (searchParams.get('decision') as JobPostDecision) || undefined,
 			priority: (searchParams.get('priority') as JobPostPriority) || undefined,
 			status: (searchParams.get('status') as JobPostStatus) || 'PROCESSED',
-			minScore: searchParams.get('minScore')
-				? Number(searchParams.get('minScore'))
-				: undefined,
-			maxScore: searchParams.get('maxScore')
-				? Number(searchParams.get('maxScore'))
-				: undefined,
+			minScore: searchParams.get('minScore') ? Number(searchParams.get('minScore')) : undefined,
+			maxScore: searchParams.get('maxScore') ? Number(searchParams.get('maxScore')) : undefined,
 			createdFrom: searchParams.get('from')
 				? new Date(searchParams.get('from')!).toISOString()
 				: undefined,
@@ -531,13 +506,10 @@ const JobPostPreview = () => {
 				? new Date(`${searchParams.get('to')}T23:59:59`).toISOString()
 				: undefined,
 			sortBy: (searchParams.get('sortBy') as JobPostSortBy) || undefined,
-			sortDirection:
-				(searchParams.get('sortDir') as JobPostSortDirection) || undefined,
-			viewed:
-				(searchParams.get('viewed') as 'viewed' | 'unviewed' | null) ??
-				undefined,
+			sortDirection: (searchParams.get('sortDir') as JobPostSortDirection) || undefined,
+			viewed: (searchParams.get('viewed') as 'viewed' | 'unviewed' | null) ?? undefined,
 		}),
-		[searchParams],
+		[searchParams]
 	)
 	const [fetchNeighbor] = useLazyGetJobPostNeighborQuery()
 	const [prevState, setPrevState] = useState<{
@@ -550,9 +522,7 @@ const JobPostPreview = () => {
 	}>({ known: false, id: null })
 
 	const navSig = useMemo(() => navStackSignature(searchParams), [searchParams])
-	const [stackTop, setStackTop] = useState<string | undefined>(() =>
-		navStackPeek(navSig),
-	)
+	const [stackTop, setStackTop] = useState<string | undefined>(() => navStackPeek(navSig))
 	useEffect(() => {
 		setStackTop(navStackPeek(navSig))
 	}, [navSig, id])
@@ -564,14 +534,8 @@ const JobPostPreview = () => {
 		setNextState({ known: false, id: null })
 		;(async () => {
 			const [pRes, nRes] = await Promise.allSettled([
-				fetchNeighbor(
-					{ id, direction: 'prev', params: navFilterParams },
-					true,
-				).unwrap(),
-				fetchNeighbor(
-					{ id, direction: 'next', params: navFilterParams },
-					true,
-				).unwrap(),
+				fetchNeighbor({ id, direction: 'prev', params: navFilterParams }, true).unwrap(),
+				fetchNeighbor({ id, direction: 'next', params: navFilterParams }, true).unwrap(),
 			])
 			if (cancelled) return
 			if (pRes.status === 'fulfilled') {
@@ -609,7 +573,7 @@ const JobPostPreview = () => {
 			if (targetId === undefined) {
 				const res = await fetchNeighbor(
 					{ id, direction: 'prev', params: navFilterParams },
-					false,
+					false
 				).unwrap()
 				targetId = res.id
 			}
@@ -624,7 +588,7 @@ const JobPostPreview = () => {
 		if (targetId === undefined) {
 			const res = await fetchNeighbor(
 				{ id, direction: 'next', params: navFilterParams },
-				false,
+				false
 			).unwrap()
 			targetId = res.id
 		}
@@ -644,7 +608,7 @@ const JobPostPreview = () => {
 			.catch(() => ({ requeued: 0 }))
 		showToast(
 			res.requeued > 0 ? 'Re-queued for AI analysis' : 'Only Failed posts can be retried',
-			res.requeued > 0 ? 'success' : 'info',
+			res.requeued > 0 ? 'success' : 'info'
 		)
 	}
 
@@ -709,7 +673,7 @@ const JobPostPreview = () => {
 
 	const countryName = post.country
 		? post.country.length === 2
-			? countryDisplayName(post.country) ?? post.country
+			? (countryDisplayName(post.country) ?? post.country)
 			: post.country
 		: null
 	const flag = flagEmoji(post.country)
@@ -726,10 +690,7 @@ const JobPostPreview = () => {
 			<Shell>
 				{/* ── Pre-redesign top information block (restored) ── */}
 				<TopRow>
-					<BackChip
-						type='button'
-						onClick={() => navigate(backTo)}
-					>
+					<BackChip type='button' onClick={() => navigate(backTo)}>
 						<span className='arrow'>
 							<ArrowBackRounded sx={{ fontSize: 16 }} />
 						</span>
@@ -738,11 +699,7 @@ const JobPostPreview = () => {
 
 					<TopActions>
 						{post.jobUrl ? (
-							<GhostButton
-								href={post.jobUrl}
-								target='_blank'
-								rel='noopener noreferrer'
-							>
+							<GhostButton href={post.jobUrl} target='_blank' rel='noopener noreferrer'>
 								<OpenInNewRounded sx={{ fontSize: 18 }} />
 								<span>Open source</span>
 							</GhostButton>
@@ -779,11 +736,7 @@ const JobPostPreview = () => {
 						{post.status === 'FAILED' ? (
 							<PermissionGate permission='settings_scanner:update'>
 								<div className='actions'>
-									<BannerAction
-										type='button'
-										onClick={retryAnalysis}
-										disabled={retrying}
-									>
+									<BannerAction type='button' onClick={retryAnalysis} disabled={retrying}>
 										Retry analysis
 									</BannerAction>
 								</div>
@@ -813,10 +766,7 @@ const JobPostPreview = () => {
 							{priorityLabel[post.priority]}
 						</Pill>
 					) : null}
-					<Tooltip
-						title={`Received at ${formatDateTimeSec(post.createdAt)}`}
-						placement='top'
-					>
+					<Tooltip title={`Received at ${formatDateTimeSec(post.createdAt)}`} placement='top'>
 						<span>
 							<InfoPill $bg={INK_06} $fg={INK_80} $border='transparent'>
 								<CalendarMonthRounded sx={{ fontSize: 14 }} />
@@ -838,10 +788,7 @@ const JobPostPreview = () => {
 						</Tooltip>
 					) : null}
 					{previouslyViewedAt ? (
-						<Tooltip
-							title={`Last opened ${formatDate(previouslyViewedAt)}`}
-							placement='top'
-						>
+						<Tooltip title={`Last opened ${formatDate(previouslyViewedAt)}`} placement='top'>
 							<span>
 								<InfoPill $bg={INK_06} $fg={INK_80} $border='transparent'>
 									<VisibilityOutlined sx={{ fontSize: 14 }} />
@@ -858,15 +805,9 @@ const JobPostPreview = () => {
 							<MetricCaption>Match score</MetricCaption>
 							<ScoreBigRow>
 								<ScoreBigNum>
-								{post.matchScore != null ? (
-									<CountInt value={post.matchScore} />
-								) : (
-									'—'
-								)}
-							</ScoreBigNum>
-								{post.matchScore != null ? (
-									<ScoreSlash>/100</ScoreSlash>
-								) : null}
+									{post.matchScore != null ? <CountInt value={post.matchScore} /> : '—'}
+								</ScoreBigNum>
+								{post.matchScore != null ? <ScoreSlash>/100</ScoreSlash> : null}
 							</ScoreBigRow>
 						</MetricCell>
 
@@ -882,12 +823,12 @@ const JobPostPreview = () => {
 								) : null}
 							</MetricCaption>
 							{(() => {
-								const { main, suffix } = splitBudgetDisplay(
-									formatBudgetDetail(post),
-								)
+								const { main, suffix } = splitBudgetDisplay(formatBudgetDetail(post))
 								return (
 									<BudgetBigRow>
-										<BudgetBigNum><CountRange text={main} /></BudgetBigNum>
+										<BudgetBigNum>
+											<CountRange text={main} />
+										</BudgetBigNum>
 										{suffix ? <BudgetUnit>{suffix}</BudgetUnit> : null}
 									</BudgetBigRow>
 								)
@@ -902,9 +843,7 @@ const JobPostPreview = () => {
 								{flag ? <LocationFlag>{flag}</LocationFlag> : null}
 								<LocationName>
 									{countryName ?? post.location ?? '—'}
-									{post.city ? (
-										<LocationCity>, {post.city}</LocationCity>
-									) : null}
+									{post.city ? <LocationCity>, {post.city}</LocationCity> : null}
 								</LocationName>
 							</LocationBigRow>
 						</MetricCell>
@@ -1017,67 +956,70 @@ const JobPostPreview = () => {
 											</EmptyBubble>
 											<strong>No description from Upwork</strong>
 											<span>
-												This post arrived without a body — the scanner only captured
-												the title and metadata.
+												This post arrived without a body — the scanner only captured the
+												title and metadata.
 											</span>
 										</EmptyPane>
 									)
-								) : (() => {
-									// v2 envelope (nested under `evaluation`) first, legacy
-									// snake_case top-level fields as fallback for historical
-									// rows written before the v2 pipeline landed.
-									const summary = ai?.evaluation?.shortSummary ?? ai?.short_summary
-									const hardStop = ai?.evaluation?.hardStop ?? ai?.hard_stop
-									const hardStopReason =
-										ai?.evaluation?.hardStopReason ?? ai?.hard_stop_reason
-									const gatekeeperRejected =
-										ai?.gatekeeper && ai.gatekeeper.fit === false && !ai.evaluation
-									if (summary) {
+								) : (
+									(() => {
+										// v2 envelope (nested under `evaluation`) first, legacy
+										// snake_case top-level fields as fallback for historical
+										// rows written before the v2 pipeline landed.
+										const summary = ai?.evaluation?.shortSummary ?? ai?.short_summary
+										const hardStop = ai?.evaluation?.hardStop ?? ai?.hard_stop
+										const hardStopReason =
+											ai?.evaluation?.hardStopReason ?? ai?.hard_stop_reason
+										const gatekeeperRejected =
+											ai?.gatekeeper && ai.gatekeeper.fit === false && !ai.evaluation
+										if (summary) {
+											return (
+												<>
+													<AiMarkdown>
+														<ReactMarkdown remarkPlugins={[remarkGfm]}>
+															{summary}
+														</ReactMarkdown>
+													</AiMarkdown>
+													{hardStop ? (
+														<HardStop>
+															<WarningAmberOutlined sx={{ fontSize: 16 }} />
+															<span>
+																Hard stop
+																{hardStopReason ? ` — ${hardStopReason}` : ''}
+															</span>
+														</HardStop>
+													) : null}
+												</>
+											)
+										}
+										if (gatekeeperRejected) {
+											return (
+												<EmptyPane $tone='ink'>
+													<EmptyBubble>
+														<NotesOutlined />
+													</EmptyBubble>
+													<strong>Rejected by gatekeeper</strong>
+													<span>
+														{ai!.gatekeeper!.reason ||
+															'The stage-one gate declined this post before full evaluation.'}
+													</span>
+												</EmptyPane>
+											)
+										}
 										return (
-											<>
-												<AiMarkdown>
-													<ReactMarkdown remarkPlugins={[remarkGfm]}>
-														{summary}
-													</ReactMarkdown>
-												</AiMarkdown>
-												{hardStop ? (
-													<HardStop>
-														<WarningAmberOutlined sx={{ fontSize: 16 }} />
-														<span>
-															Hard stop{hardStopReason ? ` — ${hardStopReason}` : ''}
-														</span>
-													</HardStop>
-												) : null}
-											</>
-										)
-									}
-									if (gatekeeperRejected) {
-										return (
-											<EmptyPane $tone='ink'>
+											<EmptyPane $tone='accent'>
 												<EmptyBubble>
-													<NotesOutlined />
+													<AutoAwesomeOutlined />
 												</EmptyBubble>
-												<strong>Rejected by gatekeeper</strong>
+												<strong>AI evaluation pending</strong>
 												<span>
-													{ai!.gatekeeper!.reason ||
-														'The stage-one gate declined this post before full evaluation.'}
+													Claude hasn&apos;t scored this post yet — it&apos;s either in
+													the queue or still processing. Check back in a minute.
 												</span>
 											</EmptyPane>
 										)
-									}
-									return (
-										<EmptyPane $tone='accent'>
-											<EmptyBubble>
-												<AutoAwesomeOutlined />
-											</EmptyBubble>
-											<strong>AI evaluation pending</strong>
-											<span>
-												Claude hasn&apos;t scored this post yet — it&apos;s either in the
-												queue or still processing. Check back in a minute.
-											</span>
-										</EmptyPane>
-									)
-								})()}
+									})()
+								)}
 							</DocSlide>
 						</DocLift>
 					</LeftCol>
@@ -1089,12 +1031,12 @@ const JobPostPreview = () => {
 								<JobCardLabel>Budget</JobCardLabel>
 								<JobBudgetBig>
 									{(() => {
-										const { main, suffix } = splitBudgetDisplay(
-											formatBudgetDetail(post),
-										)
+										const { main, suffix } = splitBudgetDisplay(formatBudgetDetail(post))
 										return (
 											<>
-												<span className='amount'><CountRange text={main} /></span>
+												<span className='amount'>
+													<CountRange text={main} />
+												</span>
 												{suffix ? <span className='unit'>{suffix}</span> : null}
 											</>
 										)
@@ -1122,10 +1064,10 @@ const JobPostPreview = () => {
 													const { amount, unit } = splitAmountUnit(post.duration)
 													return (
 														<>
-															<span className='num'><CountRange text={amount} /></span>
-															{unit ? (
-																<span className='unit'>{unit}</span>
-															) : null}
+															<span className='num'>
+																<CountRange text={amount} />
+															</span>
+															{unit ? <span className='unit'>{unit}</span> : null}
 														</>
 													)
 												})()}
@@ -1145,10 +1087,10 @@ const JobPostPreview = () => {
 													const { amount, unit } = splitAmountUnit(post.hoursPerWeek)
 													return (
 														<>
-															<span className='num'><CountRange text={amount} /></span>
-															{unit ? (
-																<span className='unit'>{unit}</span>
-															) : null}
+															<span className='num'>
+																<CountRange text={amount} />
+															</span>
+															{unit ? <span className='unit'>{unit}</span> : null}
 														</>
 													)
 												})()}
@@ -1164,7 +1106,10 @@ const JobPostPreview = () => {
 												<FactLabel>Experience</FactLabel>
 											</FactHead>
 											<FactMain>
-												<span className='word'>{(post.experienceLevel ?? '').charAt(0).toUpperCase() + (post.experienceLevel ?? '').slice(1)}</span>
+												<span className='word'>
+													{(post.experienceLevel ?? '').charAt(0).toUpperCase() +
+														(post.experienceLevel ?? '').slice(1)}
+												</span>
 											</FactMain>
 										</Fact>
 									) : null}
@@ -1177,7 +1122,9 @@ const JobPostPreview = () => {
 												<FactLabel>Connects</FactLabel>
 											</FactHead>
 											<FactMain>
-												<span className='num'><CountInt value={post.connectsRequired} /></span>
+												<span className='num'>
+													<CountInt value={post.connectsRequired} />
+												</span>
 												<span className='unit'>required</span>
 											</FactMain>
 										</Fact>
@@ -1206,9 +1153,7 @@ const JobPostPreview = () => {
 											<ClientCountry>
 												{countryName ?? post.location ?? 'Unknown'}
 											</ClientCountry>
-											{post.city ? (
-												<ClientCity>{post.city}</ClientCity>
-											) : null}
+											{post.city ? <ClientCity>{post.city}</ClientCity> : null}
 										</ClientPlaceText>
 									</ClientPlaceInner>
 									{post.clientPaymentVerified === true ? (
@@ -1222,7 +1167,9 @@ const JobPostPreview = () => {
 								{post.clientRating != null ? (
 									<ClientRatingBlock>
 										<StarRounded sx={{ fontSize: 18, color: '#f5b100' }} />
-										<RatingValue><CountFloat value={post.clientRating} decimals={2} /></RatingValue>
+										<RatingValue>
+											<CountFloat value={post.clientRating} decimals={2} />
+										</RatingValue>
 										{post.clientReviewCount != null ? (
 											<RatingMeta>
 												<CountInt value={post.clientReviewCount} />{' '}
@@ -1241,7 +1188,9 @@ const JobPostPreview = () => {
 										return m ? (
 											<DarkStatValue>
 												<span className='sign'>{m.sign}</span>
-												<span><CountInt value={post.totalSpent ?? 0} /></span>
+												<span>
+													<CountInt value={post.totalSpent ?? 0} />
+												</span>
 											</DarkStatValue>
 										) : (
 											<DarkStatValue>—</DarkStatValue>
@@ -1257,7 +1206,11 @@ const JobPostPreview = () => {
 											<DarkStatValue className='mid'>
 												{p ? (
 													<>
-														<span><CountInt value={Math.round((post.hireRate ?? 0) * 100)} /></span>
+														<span>
+															<CountInt
+																value={Math.round((post.hireRate ?? 0) * 100)}
+															/>
+														</span>
 														<span className='sign'>{p.sign}</span>
 													</>
 												) : (
@@ -1270,17 +1223,14 @@ const JobPostPreview = () => {
 										<HireRateBar aria-hidden='true'>
 											<HireRateFill
 												style={{
-													width: `${Math.max(
-														0,
-														Math.min(100, post.hireRate * 100),
-													)}%`,
+													width: `${Math.max(0, Math.min(100, post.hireRate * 100))}%`,
 												}}
 											/>
 										</HireRateBar>
 									) : null}
 								</DarkStat>
 
-								{(post.clientHires != null || post.clientJobsPosted != null) ? (
+								{post.clientHires != null || post.clientJobsPosted != null ? (
 									<MiniStatPair>
 										{post.clientHires != null ? (
 											<MiniStat>
@@ -1302,10 +1252,10 @@ const JobPostPreview = () => {
 								) : null}
 							</ClientDark>
 
-							{(post.avgRatePaid != null ||
-								post.clientRankLabel ||
-								post.clientRankScore != null ||
-								post.clientLocationRestriction) ? (
+							{post.avgRatePaid != null ||
+							post.clientRankLabel ||
+							post.clientRankScore != null ||
+							post.clientLocationRestriction ? (
 								<ClientFoot>
 									<FootGrid>
 										{post.avgRatePaid != null ? (
@@ -1313,7 +1263,9 @@ const JobPostPreview = () => {
 												<FootGroupLabel>Average rate paid</FootGroupLabel>
 												<FootGroupValue>
 													<span className='sign'>$</span>
-													<span className='num'><CountInt value={post.avgRatePaid} /></span>
+													<span className='num'>
+														<CountInt value={post.avgRatePaid} />
+													</span>
 													<span className='unit'>/hr</span>
 												</FootGroupValue>
 											</FootGroup>
@@ -1361,94 +1313,82 @@ const JobPostPreview = () => {
 							</ProcessingHead>
 
 							<ProcessingBody>
-									<StatusLine>
-										<ProcStatusChip
-											$bg={statusPalette[post.status]?.bg ?? badge.bg}
-											$fg={statusPalette[post.status]?.fg ?? badge.fg}
-										>
-											<ProcStatusDot
-												$color={statusPalette[post.status]?.fg ?? badge.fg}
-											/>
-											{statusLabel[post.status]}
-										</ProcStatusChip>
-										{/* Pipeline state is a *current* fact — only
-										 * meaningful before the post reaches a terminal
-										 * state. For PROCESSED / FAILED / SKIPPED the
-										 * ENQUEUED marker is historical, so hide it. */}
-										{(post.status === 'NEW' || post.status === 'PROCESSING') &&
-										post.enqueueState ? (
-											<PipelineState>
-												{enqueueStateLabel(post.enqueueState)}
-											</PipelineState>
-										) : null}
-									</StatusLine>
-
-									{post.status === 'FAILED' ? (
-										<ErrorNote>
-											<WarningAmberOutlined sx={{ fontSize: 14 }} />
-											AI pipeline could not finish
-										</ErrorNote>
+								<StatusLine>
+									<ProcStatusChip
+										$bg={statusPalette[post.status]?.bg ?? badge.bg}
+										$fg={statusPalette[post.status]?.fg ?? badge.fg}
+									>
+										<ProcStatusDot $color={statusPalette[post.status]?.fg ?? badge.fg} />
+										{statusLabel[post.status]}
+									</ProcStatusChip>
+									{/* Pipeline state is a *current* fact — only
+									 * meaningful before the post reaches a terminal
+									 * state. For PROCESSED / FAILED / SKIPPED the
+									 * ENQUEUED marker is historical, so hide it. */}
+									{(post.status === 'NEW' || post.status === 'PROCESSING') &&
+									post.enqueueState ? (
+										<PipelineState>{enqueueStateLabel(post.enqueueState)}</PipelineState>
 									) : null}
+								</StatusLine>
 
-									<ProcessingDivider />
+								{post.status === 'FAILED' ? (
+									<ErrorNote>
+										<WarningAmberOutlined sx={{ fontSize: 14 }} />
+										AI pipeline could not finish
+									</ErrorNote>
+								) : null}
 
-									<ProcFact>
-										<ProcFactHead>
-											<ProcFactIcon>
-												<IconifyIcon
-													icon='simple-icons:upwork'
-													width='16'
-													height='16'
-												/>
-											</ProcFactIcon>
-											<ProcFactLabel>Source</ProcFactLabel>
-										</ProcFactHead>
-										<ModelChain>
-											<ModelChip>{post.scanner ?? '—'}</ModelChip>
-										</ModelChain>
-									</ProcFact>
+								<ProcessingDivider />
 
-									<ProcFact>
-										<ProcFactHead>
-											<ProcFactIcon>
-												<AutoAwesomeOutlined sx={{ fontSize: 16 }} />
-											</ProcFactIcon>
-											<ProcFactLabel>Pipeline (configured)</ProcFactLabel>
-										</ProcFactHead>
-										<ModelChain>
-											<ModelChip>Haiku 4.5</ModelChip>
-											<ChainArrow aria-hidden='true'>→</ChainArrow>
-											<ModelChip>Sonnet 5.5</ModelChip>
-										</ModelChain>
-									</ProcFact>
+								<ProcFact>
+									<ProcFactHead>
+										<ProcFactIcon>
+											<IconifyIcon icon='simple-icons:upwork' width='16' height='16' />
+										</ProcFactIcon>
+										<ProcFactLabel>Source</ProcFactLabel>
+									</ProcFactHead>
+									<ModelChain>
+										<ModelChip>{post.scanner ?? '—'}</ModelChip>
+									</ModelChain>
+								</ProcFact>
 
-									<ProcessingDivider />
+								<ProcFact>
+									<ProcFactHead>
+										<ProcFactIcon>
+											<AutoAwesomeOutlined sx={{ fontSize: 16 }} />
+										</ProcFactIcon>
+										<ProcFactLabel>Pipeline (configured)</ProcFactLabel>
+									</ProcFactHead>
+									<ModelChain>
+										<ModelChip>Haiku 4.5</ModelChip>
+										<ChainArrow aria-hidden='true'>→</ChainArrow>
+										<ModelChip>Sonnet 5.5</ModelChip>
+									</ModelChain>
+								</ProcFact>
 
-									<Timeline>
-										{(() => {
-											const r = splitDateTimeParts(post.createdAt)
-											return (
-												<TimelineRow $terminal={!post.processedAt}>
-													<TimelineDotWrap>
-														<TimelineDot $filled />
-														{post.processedAt ? (
-															<TimelineConnector />
-														) : null}
-													</TimelineDotWrap>
-													<TimelineBody>
-														<TimelineLabel>Received</TimelineLabel>
-														<TimelineTime>
-															{r ? r.time : '—'}
-															{r ? (
-																<TimelineDate>· {r.date}</TimelineDate>
-															) : null}
-														</TimelineTime>
-													</TimelineBody>
-												</TimelineRow>
-											)
-										})()}
-										{post.processedAt ? (
-											(() => {
+								<ProcessingDivider />
+
+								<Timeline>
+									{(() => {
+										const r = splitDateTimeParts(post.createdAt)
+										return (
+											<TimelineRow $terminal={!post.processedAt}>
+												<TimelineDotWrap>
+													<TimelineDot $filled />
+													{post.processedAt ? <TimelineConnector /> : null}
+												</TimelineDotWrap>
+												<TimelineBody>
+													<TimelineLabel>Received</TimelineLabel>
+													<TimelineTime>
+														{r ? r.time : '—'}
+														{r ? <TimelineDate>· {r.date}</TimelineDate> : null}
+													</TimelineTime>
+												</TimelineBody>
+											</TimelineRow>
+										)
+									})()}
+									{post.processedAt
+										? (() => {
 												const p = splitDateTimeParts(post.processedAt, true)
 												return (
 													<TimelineRow $terminal>
@@ -1462,17 +1402,15 @@ const JobPostPreview = () => {
 															<TimelineLabel>Processed</TimelineLabel>
 															<TimelineTime>
 																{p ? p.time : '—'}
-																{p ? (
-																	<TimelineDate>· {p.date}</TimelineDate>
-																) : null}
+																{p ? <TimelineDate>· {p.date}</TimelineDate> : null}
 															</TimelineTime>
 														</TimelineBody>
 													</TimelineRow>
 												)
 											})()
-										) : null}
-									</Timeline>
-								</ProcessingBody>
+										: null}
+								</Timeline>
+							</ProcessingBody>
 						</ProcessingCard>
 					</RightCol>
 				</MainGrid>
@@ -1482,7 +1420,7 @@ const JobPostPreview = () => {
 				<JobPostToProposalModal
 					id={id!}
 					onClose={() => setShowProposalModal(false)}
-					onSuccess={() => navigate('/proposals')}
+					onSuccess={(proposalId) => navigate(`/proposal/preview/${proposalId}?edit=1`)}
 				/>
 			)}
 		</Page>
@@ -1623,7 +1561,9 @@ const BackChip = styled.button`
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.arrow { transition: none; }
+		.arrow {
+			transition: none;
+		}
 	}
 `
 
@@ -1670,7 +1610,9 @@ const PrimaryOpenBtn = styled.a`
 	font-size: 12.5px;
 	font-weight: 600;
 	text-decoration: none;
-	transition: background 160ms ease, transform 160ms ease;
+	transition:
+		background 160ms ease,
+		transform 160ms ease;
 
 	&:hover {
 		background: #000;
@@ -2339,18 +2281,38 @@ const AiMarkdown = styled.div`
 		margin-bottom: 0;
 	}
 
-	h1, h2, h3, h4 {
+	h1,
+	h2,
+	h3,
+	h4 {
 		margin: 18px 0 8px;
 		line-height: 1.3;
 		letter-spacing: -0.2px;
 		color: ${INK};
 	}
-	h1 { font-size: 18px; font-weight: 800; }
-	h2 { font-size: 16px; font-weight: 800; }
-	h3 { font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: ${INK_60}; }
-	h4 { font-size: 13px; font-weight: 700; color: ${INK_80}; }
+	h1 {
+		font-size: 18px;
+		font-weight: 800;
+	}
+	h2 {
+		font-size: 16px;
+		font-weight: 800;
+	}
+	h3 {
+		font-size: 14px;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.4px;
+		color: ${INK_60};
+	}
+	h4 {
+		font-size: 13px;
+		font-weight: 700;
+		color: ${INK_80};
+	}
 
-	ul, ol {
+	ul,
+	ol {
 		margin: 0 0 10px;
 		padding-left: 22px;
 		display: flex;
@@ -2360,7 +2322,8 @@ const AiMarkdown = styled.div`
 	li::marker {
 		color: ${INK_45};
 	}
-	li > ul, li > ol {
+	li > ul,
+	li > ol {
 		margin: 6px 0 0;
 	}
 
@@ -2425,7 +2388,8 @@ const AiMarkdown = styled.div`
 		margin: 10px 0;
 		font-size: 13px;
 	}
-	th, td {
+	th,
+	td {
 		padding: 6px 10px;
 		border-bottom: 1px solid ${INK_10};
 		text-align: left;
@@ -2675,7 +2639,6 @@ const SubscoreValue = styled.span`
 	font-variant-numeric: tabular-nums;
 `
 
-
 /* Proposal link row */
 
 const ProposalRow = styled.div`
@@ -2730,7 +2693,8 @@ const Kv = styled.ul`
 
 /* ── Job details card ─────────────────────────────────── */
 
-const CARD_SHADOW = '0 24px 48px -32px rgba(15, 23, 42, 0.28), 0 8px 20px -16px rgba(15, 23, 42, 0.14)'
+const CARD_SHADOW =
+	'0 24px 48px -32px rgba(15, 23, 42, 0.28), 0 8px 20px -16px rgba(15, 23, 42, 0.14)'
 
 const JobCard = styled.section`
 	display: flex;
@@ -2777,7 +2741,9 @@ const JobBudgetBig = styled.div`
 	}
 
 	@container (max-width: 300px) {
-		.amount { font-size: 26px; }
+		.amount {
+			font-size: 26px;
+		}
 	}
 `
 
@@ -2861,7 +2827,8 @@ const FactMain = styled.div`
 	line-height: 1.1;
 
 	.num {
-		font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-family:
+			'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		font-size: 24px;
 		font-weight: 700;
 		color: ${INK};
@@ -3065,7 +3032,9 @@ const DarkStatValue = styled.div`
 
 	@media (max-width: 420px) {
 		font-size: 28px;
-		&.mid { font-size: 22px; }
+		&.mid {
+			font-size: 22px;
+		}
 	}
 `
 
@@ -3346,7 +3315,9 @@ const ProcessingToggle = styled.button`
 	justify-content: center;
 	color: ${INK_45};
 	cursor: pointer;
-	transition: background 160ms ease, color 160ms ease;
+	transition:
+		background 160ms ease,
+		color 160ms ease;
 
 	&:hover {
 		background: ${INK_06};
@@ -3513,8 +3484,8 @@ const TimelineDot = styled.span<{ $filled?: boolean; $color?: string }>`
 	height: 9px;
 	border-radius: 50%;
 	background: ${(p) => (p.$filled ? (p.$color ?? PRIMARY) : 'transparent')};
-	border: 2px solid ${(p) => (p.$color ?? PRIMARY)};
-	box-shadow: 0 0 0 3px ${(p) => `${(p.$color ?? PRIMARY)}1a`};
+	border: 2px solid ${(p) => p.$color ?? PRIMARY};
+	box-shadow: 0 0 0 3px ${(p) => `${p.$color ?? PRIMARY}1a`};
 `
 
 const TimelineConnector = styled.span`
@@ -3593,7 +3564,9 @@ const GhostButton = styled.a`
 
 	@media (prefers-reduced-motion: reduce) {
 		transition: none;
-		svg { transition: none; }
+		svg {
+			transition: none;
+		}
 	}
 `
 
@@ -3727,8 +3700,7 @@ const StatusBanner = styled.div<{ $status: JobPostStatus }>`
 	background: #0f0d1a;
 	color: #d9d7df;
 	border: 1px solid #211c2e;
-	font-family: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono',
-		Menlo, monospace;
+	font-family: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
 	font-size: 12.5px;
 	line-height: 1.55;
 
@@ -3776,7 +3748,9 @@ const BannerAction = styled.button`
 	font-weight: 600;
 	letter-spacing: 0.3px;
 	cursor: pointer;
-	transition: background 160ms ease, border-color 160ms ease;
+	transition:
+		background 160ms ease,
+		border-color 160ms ease;
 	&:disabled {
 		opacity: 0.5;
 		cursor: not-allowed;

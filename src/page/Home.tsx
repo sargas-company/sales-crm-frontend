@@ -29,6 +29,7 @@ const Employees = lazy(() => import('./employees'))
 const Credentials = lazy(() => import('./credentials'))
 const Projects = lazy(() => import('./projects'))
 const ProjectAnalytics = lazy(() => import('./analytics/projects/ProjectAnalytics.page'))
+const ProposalAnalytics = lazy(() => import('./analytics/proposals/ProposalAnalytics.page'))
 const FinancialPaymentsMonth = lazy(() => import('./finance-weekly/FinancialMonth.page'))
 const FinancialPaymentsList = lazy(() => import('./finance-weekly/FinancialList.page'))
 const FinancialAnalytics = lazy(() => import('./finance-weekly/FinancialAnalytics.page'))
@@ -77,7 +78,7 @@ const FileManager = lazy(() => import('./file-manager/FileManager.page'))
 const PortalUsersPage = lazy(() =>
 	import('./file-manager/PortalUsersPage').then((m) => ({
 		default: m.PortalUsersPage,
-	})),
+	}))
 )
 const PortfolioList = lazy(() => import('./portfolio/PortfolioList.page'))
 const PortfolioView = lazy(() => import('./portfolio/PortfolioView.page'))
@@ -87,45 +88,23 @@ const RunbookDetail = lazy(() => import('./runbook/RunbookDetail.page'))
 const Help = lazy(() => import('./help/Help.page'))
 const HelpDetail = lazy(() => import('./help/HelpDetail.page'))
 const UpworkProfiles = lazy(() => import('./upwork/profiles/UpworkProfiles.page'))
-const UpworkProfileForm = lazy(
-	() => import('./upwork/profiles/UpworkProfileForm'),
-)
-const UpworkChangeLog = lazy(
-	() => import('./upwork/change-log/UpworkChangeLog.page'),
-)
-const UpworkChangeLogForm = lazy(
-	() => import('./upwork/change-log/UpworkChangeLogForm'),
-)
-const UpworkChangeLogView = lazy(
-	() => import('./upwork/change-log/UpworkChangeLogView'),
-)
-const UpworkReminders = lazy(
-	() => import('./upwork/reminders/UpworkReminders.page'),
-)
-const UpworkSnapshots = lazy(
-	() => import('./upwork/snapshots/UpworkSnapshots.page'),
-)
-const UpworkSnapshotForm = lazy(
-	() => import('./upwork/snapshots/UpworkSnapshotForm'),
-)
-const UpworkSnapshotView = lazy(
-	() => import('./upwork/snapshots/UpworkSnapshotView.page'),
-)
+const UpworkProfileForm = lazy(() => import('./upwork/profiles/UpworkProfileForm'))
+const UpworkChangeLog = lazy(() => import('./upwork/change-log/UpworkChangeLog.page'))
+const UpworkChangeLogForm = lazy(() => import('./upwork/change-log/UpworkChangeLogForm'))
+const UpworkChangeLogView = lazy(() => import('./upwork/change-log/UpworkChangeLogView'))
+const UpworkReminders = lazy(() => import('./upwork/reminders/UpworkReminders.page'))
+const UpworkSnapshots = lazy(() => import('./upwork/snapshots/UpworkSnapshots.page'))
+const UpworkSnapshotForm = lazy(() => import('./upwork/snapshots/UpworkSnapshotForm'))
+const UpworkSnapshotView = lazy(() => import('./upwork/snapshots/UpworkSnapshotView.page'))
 const UpworkClientProfiles = lazy(
-	() => import('./upwork/client-profiles/UpworkClientProfiles.page'),
+	() => import('./upwork/client-profiles/UpworkClientProfiles.page')
 )
 const UpworkClientProfileForm = lazy(
-	() => import('./upwork/client-profiles/UpworkClientProfileForm'),
+	() => import('./upwork/client-profiles/UpworkClientProfileForm')
 )
-const UpworkPositions = lazy(
-	() => import('./upwork/positions/UpworkPositions.page'),
-)
-const UpworkPositionForm = lazy(
-	() => import('./upwork/positions/UpworkPositionForm'),
-)
-const UpworkAnalytics = lazy(
-	() => import('./analytics/upwork/UpworkAnalytics.page'),
-)
+const UpworkPositions = lazy(() => import('./upwork/positions/UpworkPositions.page'))
+const UpworkPositionForm = lazy(() => import('./upwork/positions/UpworkPositionForm'))
+const UpworkAnalytics = lazy(() => import('./analytics/upwork/UpworkAnalytics.page'))
 
 const Home = () => {
 	return (
@@ -186,6 +165,14 @@ const Home = () => {
 								element={
 									<ProtectedRoute permission='project_analytics:view'>
 										<ProjectAnalytics />
+									</ProtectedRoute>
+								}
+							/>
+							<Route
+								path='/dashboards/proposals'
+								element={
+									<ProtectedRoute permission='proposals:view'>
+										<ProposalAnalytics />
 									</ProtectedRoute>
 								}
 							/>

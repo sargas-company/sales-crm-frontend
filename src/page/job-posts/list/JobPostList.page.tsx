@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import styled, { keyframes } from 'styled-components'
 import {
+	AddCircleOutlineRounded,
 	DeleteOutline,
 	Visibility,
 	VisibilityOutlined,
@@ -12,9 +13,11 @@ import {
 	AutoAwesomeOutlined,
 	ClearRounded,
 	ReplayRounded,
+	RocketLaunchOutlined,
 	StarRounded,
 	VerifiedRounded,
 	LocationOnOutlined,
+	LocationOffOutlined,
 	OpenInNewRounded,
 } from '@mui/icons-material'
 import { Tooltip } from '@mui/material'
@@ -41,6 +44,7 @@ import BulkActionBar from '../../../components/_shared/BulkActionBar'
 import ConfirmModal from '../../../components/_shared/ConfirmModal'
 import { useToast } from '../../../context/toast/ToastContext'
 import JobPostDeleteModal from '../../../components/job-posts/list/JobPostDeleteModal'
+import JobPostToProposalModal from '../../../components/job-posts/JobPostToProposalModal'
 import PermissionGate from '../../../components/auth/PermissionGate'
 import usePermissions from '../../../hooks/usePermissions'
 import type {
@@ -56,11 +60,7 @@ import {
 	useGetJobPostListQuery,
 	useMarkJobPostViewedMutation,
 } from '../../../store/job-posts/jobPostsApi'
-import {
-	formatDate,
-	formatDateTime,
-	formatDateTimeSec,
-} from '../../../utils/formatDate'
+import { formatDate, formatDateTime, formatDateTimeSec } from '../../../utils/formatDate'
 import { TapeIndicator, TapePill, TapePills } from '../../analytics/filters/filters.styled'
 import {
 	BottomSlot,
@@ -177,18 +177,21 @@ const relativeTimeShort = (iso: string | null | undefined): string => {
  * normalised `country` field and the legacy `location` string). */
 type Suggestion =
 	| { kind: 'country'; iso2: string; name: string; flag: string; label: string; sendValue: string }
-	| { kind: 'city'; city: string; country: string | null; flag: string; label: string; sendValue: string }
+	| {
+			kind: 'city'
+			city: string
+			country: string | null
+			flag: string
+			label: string
+			sendValue: string
+	  }
 
 interface CountryAutocompleteProps {
 	value: string
 	onChange: (v: string) => void
 	placeholder?: string
 }
-const CountryAutocomplete = ({
-	value,
-	onChange,
-	placeholder,
-}: CountryAutocompleteProps) => {
+const CountryAutocomplete = ({ value, onChange, placeholder }: CountryAutocompleteProps) => {
 	const [open, setOpen] = useState(false)
 	const [active, setActive] = useState(0)
 	const [debouncedQuery, setDebouncedQuery] = useState(value.trim())
@@ -204,18 +207,18 @@ const CountryAutocomplete = ({
 
 	const citiesQuery = useGetJobPostCitySuggestionsQuery(
 		{ q: debouncedQuery || undefined, limit: 8 },
-		{ skip: !open },
+		{ skip: !open }
 	)
 	const cityRows = citiesQuery.data ?? []
 
 	const matches: Suggestion[] = useMemo(() => {
 		const q = value.trim().toLowerCase()
-		const countryHits = (q === ''
-			? COUNTRIES
-			: COUNTRIES.filter(
-					(c) =>
-						c.name.toLowerCase().includes(q) || c.iso2.toLowerCase() === q,
-				)
+		const countryHits = (
+			q === ''
+				? COUNTRIES
+				: COUNTRIES.filter(
+						(c) => c.name.toLowerCase().includes(q) || c.iso2.toLowerCase() === q
+					)
 		)
 			.slice(0, 8)
 			.map<Suggestion>((c) => ({
@@ -233,7 +236,7 @@ const CountryAutocomplete = ({
 				r.country && r.country.length === 2
 					? r.country.toUpperCase()
 					: countryName
-						? COUNTRY_NAMES_REVERSE[countryName.toLowerCase()] ?? ''
+						? (COUNTRY_NAMES_REVERSE[countryName.toLowerCase()] ?? '')
 						: ''
 			return {
 				kind: 'city',
@@ -290,9 +293,7 @@ const CountryAutocomplete = ({
 	 * the Job Posts list (sticky table headers, score hero, table
 	 * z-indices). Position is tracked via getBoundingClientRect on
 	 * mount, scroll and resize. */
-	const [rect, setRect] = useState<{ top: number; left: number; width: number } | null>(
-		null,
-	)
+	const [rect, setRect] = useState<{ top: number; left: number; width: number } | null>(null)
 	useLayoutEffect(() => {
 		if (!open) return
 		const update = () => {
@@ -355,13 +356,11 @@ const CountryAutocomplete = ({
 								>
 									<span className='flag'>{s.flag || '🏳️'}</span>
 									<span className='name'>{s.label}</span>
-									<span className='code'>
-										{s.kind === 'country' ? s.iso2 : 'city'}
-									</span>
+									<span className='code'>{s.kind === 'country' ? s.iso2 : 'city'}</span>
 								</CountryOption>
 							))}
 						</CountryMenu>,
-						document.body,
+						document.body
 					)
 				: null}
 		</CountryAutoWrap>
@@ -372,7 +371,7 @@ const CountryAutocomplete = ({
  * COUNTRIES list. Used to resolve a flag emoji for city rows that
  * store their country as a full name instead of a 2-letter code. */
 const COUNTRY_NAMES_REVERSE: Record<string, string> = Object.fromEntries(
-	COUNTRIES.map((c) => [c.name.toLowerCase(), c.iso2]),
+	COUNTRIES.map((c) => [c.name.toLowerCase(), c.iso2])
 )
 
 const JobPostList = () => {
@@ -400,39 +399,30 @@ const JobPostList = () => {
 		} as SortState
 	})
 	const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
+	const [proposalTarget, setProposalTarget] = useState<string | null>(null)
 	const [selected, setSelected] = useState<Set<string>>(() => new Set())
 	const [bulkOpen, setBulkOpen] = useState(false)
 	const [bulkRetryOpen, setBulkRetryOpen] = useState(false)
 	const [filterDecision, setFilterDecision] = useState<JobPostDecision | ''>(
-		(searchParams.get('decision') as JobPostDecision) ?? '',
+		(searchParams.get('decision') as JobPostDecision) ?? ''
 	)
 	const [filterGate, setFilterGate] = useState<'' | 'pass' | 'reject'>(
-		(searchParams.get('gate') as 'pass' | 'reject') ?? '',
+		(searchParams.get('gate') as 'pass' | 'reject') ?? ''
 	)
 	const [filterStatus, setFilterStatus] = useState<StatusFilterValue>(() => {
 		const raw = searchParams.get('status')
 		if (raw === 'any') return ''
 		return (raw as JobPostStatus) || DEFAULT_STATUS
 	})
-	const [filterMinScore, setFilterMinScore] = useState<string>(
-		searchParams.get('minScore') ?? '',
-	)
-	const [filterMaxScore, setFilterMaxScore] = useState<string>(
-		searchParams.get('maxScore') ?? '',
-	)
-	const [filterFrom, setFilterFrom] = useState<string>(
-		searchParams.get('from') ?? '',
-	)
+	const [filterMinScore, setFilterMinScore] = useState<string>(searchParams.get('minScore') ?? '')
+	const [filterMaxScore, setFilterMaxScore] = useState<string>(searchParams.get('maxScore') ?? '')
+	const [filterFrom, setFilterFrom] = useState<string>(searchParams.get('from') ?? '')
 	const [filterTo, setFilterTo] = useState<string>(searchParams.get('to') ?? '')
 	const [filterViewed, setFilterViewed] = useState<'' | 'viewed' | 'unviewed'>(
-		(searchParams.get('viewed') as 'viewed' | 'unviewed') ?? '',
+		(searchParams.get('viewed') as 'viewed' | 'unviewed') ?? ''
 	)
-	const [filterCountry, setFilterCountry] = useState<string>(
-		searchParams.get('country') ?? '',
-	)
-	const [countryInput, setCountryInput] = useState<string>(
-		searchParams.get('country') ?? '',
-	)
+	const [filterCountry, setFilterCountry] = useState<string>(searchParams.get('country') ?? '')
+	const [countryInput, setCountryInput] = useState<string>(searchParams.get('country') ?? '')
 
 	/* Reset-to-page-1 effects detect ACTUAL value changes (not just
 	 * "effect fired") via a ref holding the previous signature. This
@@ -627,10 +617,8 @@ const JobPostList = () => {
 	const canScannerManage = hasAll(['settings_scanner:update'])
 
 	const [markViewed] = useMarkJobPostViewedMutation()
-	const [bulkDeleteJobPosts, { isLoading: bulkDeleting }] =
-		useBulkDeleteJobPostsMutation()
-	const [bulkAnalyzeJobPosts, { isLoading: bulkRetrying }] =
-		useBulkAnalyzeJobPostsMutation()
+	const [bulkDeleteJobPosts, { isLoading: bulkDeleting }] = useBulkDeleteJobPostsMutation()
+	const [bulkAnalyzeJobPosts, { isLoading: bulkRetrying }] = useBulkAnalyzeJobPostsMutation()
 	const openJobPost = (id: string) => {
 		markViewed(id)
 		navigate(`/job-posts/preview/${id}`, {
@@ -660,11 +648,8 @@ const JobPostList = () => {
 	// avoids sending inert ids and produces an honest confirmation
 	// count.
 	const failedSelectedIds = useMemo(
-		() =>
-			items
-				.filter((r) => selected.has(r.id) && r.status === 'FAILED')
-				.map((r) => r.id),
-		[items, selected],
+		() => items.filter((r) => selected.has(r.id) && r.status === 'FAILED').map((r) => r.id),
+		[items, selected]
 	)
 	const failedSelectedCount = failedSelectedIds.length
 
@@ -690,7 +675,7 @@ const JobPostList = () => {
 			headerLabel: 'Select every job post on this page',
 			rowLabel: (r) => `Select job post ${r.title ?? r.id}`,
 		}),
-		[selected],
+		[selected]
 	)
 
 	const handleBulkDelete = async () => {
@@ -698,10 +683,7 @@ const JobPostList = () => {
 		if (ids.length === 0) return
 		try {
 			const res = await bulkDeleteJobPosts(ids).unwrap()
-			showToast(
-				`Deleted ${res.deleted} job post${res.deleted === 1 ? '' : 's'}`,
-				'success',
-			)
+			showToast(`Deleted ${res.deleted} job post${res.deleted === 1 ? '' : 's'}`, 'success')
 			setSelected(new Set())
 			setBulkOpen(false)
 			refetch()
@@ -716,7 +698,7 @@ const JobPostList = () => {
 			const res = await bulkAnalyzeJobPosts(failedSelectedIds).unwrap()
 			showToast(
 				`Retrying ${res.requeued} failed post${res.requeued === 1 ? '' : 's'}`,
-				'success',
+				'success'
 			)
 			setSelected(new Set())
 			setBulkRetryOpen(false)
@@ -725,7 +707,6 @@ const JobPostList = () => {
 			showToast('Retry failed', 'error')
 		}
 	}
-
 
 	const handleSortChange = (next: SortState | null) => {
 		setSort(next)
@@ -766,8 +747,7 @@ const JobPostList = () => {
 											padding: '8px 12px',
 											borderRadius: '10px',
 											minWidth: 180,
-											boxShadow:
-												'0 10px 28px -10px rgba(15, 13, 26, 0.45)',
+											boxShadow: '0 10px 28px -10px rgba(15, 13, 26, 0.45)',
 											backdropFilter: 'saturate(140%)',
 											fontFamily: 'inherit',
 											'& .MuiTooltip-arrow': {
@@ -784,7 +764,9 @@ const JobPostList = () => {
 						) : (
 							<ViewedSpacer aria-hidden />
 						)}
-						<TitleLink onClick={() => openJobPost(r.id)}>{r.title ?? '—'}</TitleLink>
+						<TitleLink onClick={() => openJobPost(r.id)}>
+							{r.title ? r.title : <EmptyBadge>no title</EmptyBadge>}
+						</TitleLink>
 					</TitleRow>
 				)
 			},
@@ -821,20 +803,12 @@ const JobPostList = () => {
 							rel='noopener noreferrer'
 							aria-label='Open on Upwork'
 						>
-							<IconifyIcon
-								icon='simple-icons:upwork'
-								width='24'
-								height='24'
-							/>
+							<IconifyIcon icon='simple-icons:upwork' width='24' height='24' />
 							<OpenInNewRounded className='arrow' sx={{ fontSize: 14 }} />
 						</PlatformLink>
 					) : (
 						<PlatformMark role='img' aria-label='Upwork'>
-							<IconifyIcon
-								icon='simple-icons:upwork'
-								width='24'
-								height='24'
-							/>
+							<IconifyIcon icon='simple-icons:upwork' width='24' height='24' />
 						</PlatformMark>
 					)}
 				</PlatformCell>
@@ -889,23 +863,21 @@ const JobPostList = () => {
 			sortable: true,
 			sortValue: (r) => r.matchScore,
 			render: (r) => {
-				const gateKilled =
-					r.aiResponse?.gatekeeper && !r.aiResponse?.evaluation
-				if (gateKilled) return <Muted>—</Muted>
-				if (r.matchScore == null && !r.decision) return <Muted>—</Muted>
-				const showVerdict =
-					r.decision && r.status === 'PROCESSED' ? r.decision : null
+				const gateKilled = r.aiResponse?.gatekeeper && !r.aiResponse?.evaluation
+				if (gateKilled) return <EmptyBadge>gated</EmptyBadge>
+				if (r.matchScore == null && !r.decision) return <EmptyBadge>no score</EmptyBadge>
+				const showVerdict = r.decision && r.status === 'PROCESSED' ? r.decision : null
 				return (
 					<ScoreVerdictCell $v={showVerdict}>
 						<span className='num'>
 							{r.matchScore != null ? r.matchScore : '—'}
 							{r.matchScore != null ? (
-								<span className='scale' aria-hidden='true'>/100</span>
+								<span className='scale' aria-hidden='true'>
+									/100
+								</span>
 							) : null}
 						</span>
-						<span className='meta'>
-							{showVerdict ? verdictLabel(showVerdict) : '—'}
-						</span>
+						<span className='meta'>{showVerdict ? verdictLabel(showVerdict) : '—'}</span>
 					</ScoreVerdictCell>
 				)
 			},
@@ -926,7 +898,12 @@ const JobPostList = () => {
 			minWidth: 100,
 			sortable: true,
 			sortValue: (r) => r.hireRate,
-			render: (r) => <Num>{r.hireRate != null ? `${Math.round(r.hireRate * 100)}%` : '—'}</Num>,
+			render: (r) =>
+				r.hireRate != null ? (
+					<Num>{`${Math.round(r.hireRate * 100)}%`}</Num>
+				) : (
+					<EmptyBadge>no hire rate</EmptyBadge>
+				),
 			skeleton: () => <TableSkeleton $w='44px' $h='13px' />,
 		},
 		{
@@ -940,7 +917,7 @@ const JobPostList = () => {
 						{r.clientRating.toFixed(2)}
 					</RatingCell>
 				) : (
-					<Muted>—</Muted>
+					<EmptyBadge>no rating</EmptyBadge>
 				),
 			skeleton: () => <TableSkeleton $w='55px' $h='13px' />,
 		},
@@ -952,7 +929,12 @@ const JobPostList = () => {
 			// normalised numeric. Keep sort off until the next pass:
 			// mixing hourly + fixed into one numeric is misleading.
 			sortable: false,
-			render: (r) => (r.budget ? <BudgetPill>{renderBudget(r.budget)}</BudgetPill> : <Muted>—</Muted>),
+			render: (r) =>
+				r.budget ? (
+					<BudgetPill>{renderBudget(r.budget)}</BudgetPill>
+				) : (
+					<EmptyBadge>no budget</EmptyBadge>
+				),
 			skeleton: () => <TableSkeleton $w='110px' $h='24px' style={{ borderRadius: 8 }} />,
 		},
 		{
@@ -961,9 +943,12 @@ const JobPostList = () => {
 			minWidth: 120,
 			sortable: true,
 			sortValue: (r) => r.totalSpent,
-			render: (r) => (
-				<MoneyNum>{r.totalSpent != null ? `$${r.totalSpent.toLocaleString()}` : '—'}</MoneyNum>
-			),
+			render: (r) =>
+				r.totalSpent != null ? (
+					<MoneyNum>{`$${r.totalSpent.toLocaleString()}`}</MoneyNum>
+				) : (
+					<EmptyBadge>no spend</EmptyBadge>
+				),
 			skeleton: () => <TableSkeleton $w='60px' $h='13px' />,
 		},
 		{
@@ -978,7 +963,7 @@ const JobPostList = () => {
 						<span className='unit'>/hr</span>
 					</MoneyNum>
 				) : (
-					<Muted>—</Muted>
+					<EmptyBadge>no rate</EmptyBadge>
 				),
 			skeleton: () => <TableSkeleton $w='70px' $h='13px' />,
 		},
@@ -990,7 +975,7 @@ const JobPostList = () => {
 				r.clientHires != null ? (
 					<PlainNum>{r.clientHires.toLocaleString()}</PlainNum>
 				) : (
-					<Muted>—</Muted>
+					<EmptyBadge>no hires</EmptyBadge>
 				),
 			skeleton: () => <TableSkeleton $w='40px' $h='13px' />,
 		},
@@ -1007,7 +992,7 @@ const JobPostList = () => {
 				) : r.clientPaymentVerified === false ? (
 					<PaymentChip>Unverified</PaymentChip>
 				) : (
-					<Muted>—</Muted>
+					<EmptyBadge>unknown</EmptyBadge>
 				),
 			skeleton: () => <TableSkeleton $w='75px' $h='18px' style={{ borderRadius: 8 }} />,
 		},
@@ -1023,7 +1008,13 @@ const JobPostList = () => {
 					country: r.country,
 					location: r.location,
 				})
-				if (!label) return <Muted>—</Muted>
+				if (!label)
+					return (
+						<EmptyBadge title='No location on file'>
+							<LocationOffOutlined />
+							no location
+						</EmptyBadge>
+					)
 				/* Resolve flag from the normalised country field first,
 				 * then fall back to parsing the free-text location — same
 				 * precedence Leads / Clients tables use. `locationFlag`
@@ -1040,11 +1031,7 @@ const JobPostList = () => {
 				return (
 					<LocationCell>
 						<span className='pin'>
-							{flag ? (
-								<span className='flag'>{flag}</span>
-							) : (
-								<LocationOnOutlined />
-							)}
+							{flag ? <span className='flag'>{flag}</span> : <LocationOnOutlined />}
 						</span>
 						<span className='head'>{head}</span>
 						{tail ? <span className='tail'>, {tail}</span> : null}
@@ -1073,6 +1060,31 @@ const JobPostList = () => {
 					>
 						<VisibilityOutlined />
 					</IconAction>
+					<PermissionGate permission='proposals:view'>
+						{r.proposal?.id ? (
+							<Tooltip title='View proposal'>
+								<IconAction
+									type='button'
+									onClick={() => navigate(`/proposal/preview/${r.proposal!.id}`)}
+									aria-label='View proposal'
+								>
+									<RocketLaunchOutlined />
+								</IconAction>
+							</Tooltip>
+						) : (
+							<PermissionGate permission='proposals:update'>
+								<Tooltip title='Create proposal'>
+									<IconAction
+										type='button'
+										onClick={() => setProposalTarget(r.id)}
+										aria-label='Create proposal'
+									>
+										<AddCircleOutlineRounded />
+									</IconAction>
+								</Tooltip>
+							</PermissionGate>
+						)}
+					</PermissionGate>
 					<PermissionGate permission='job_posts:delete'>
 						<IconAction
 							type='button'
@@ -1104,7 +1116,6 @@ const JobPostList = () => {
 							<span className='current'>Job posts</span>
 						</Crumbs>
 
-	
 						<PageHead>
 							<div className='title'>
 								<HeadIcon>
@@ -1187,17 +1198,17 @@ const JobPostList = () => {
 										secondaryActions={
 											canScannerManage
 												? [
-													{
-														key: 'retry',
-														label: 'Retry analysis',
-														count: failedSelectedCount,
-														icon: <ReplayRounded />,
-														tone: 'default',
-														onClick: () => setBulkRetryOpen(true),
-														isLoading: bulkRetrying,
-														disabled: failedSelectedCount === 0,
-													},
-												]
+														{
+															key: 'retry',
+															label: 'Retry analysis',
+															count: failedSelectedCount,
+															icon: <ReplayRounded />,
+															tone: 'default',
+															onClick: () => setBulkRetryOpen(true),
+															isLoading: bulkRetrying,
+															disabled: failedSelectedCount === 0,
+														},
+													]
 												: undefined
 										}
 									/>
@@ -1210,9 +1221,7 @@ const JobPostList = () => {
 									<InlineSelect
 										value={filterGate}
 										onChange={(e) =>
-											setFilterGate(
-												e.target.value as '' | 'pass' | 'reject',
-											)
+											setFilterGate(e.target.value as '' | 'pass' | 'reject')
 										}
 									>
 										{GATE_OPTIONS.map((opt) => (
@@ -1227,9 +1236,7 @@ const JobPostList = () => {
 									<span className='l'>Status</span>
 									<InlineSelect
 										value={filterStatus}
-										onChange={(e) =>
-											setFilterStatus(e.target.value as StatusFilterValue)
-										}
+										onChange={(e) => setFilterStatus(e.target.value as StatusFilterValue)}
 									>
 										{STATUS_OPTIONS.map((opt) => (
 											<option key={opt.value} value={opt.value}>
@@ -1244,9 +1251,7 @@ const JobPostList = () => {
 									<InlineSelect
 										value={filterViewed}
 										onChange={(e) =>
-											setFilterViewed(
-												e.target.value as '' | 'viewed' | 'unviewed',
-											)
+											setFilterViewed(e.target.value as '' | 'viewed' | 'unviewed')
 										}
 									>
 										<option value=''>Any</option>
@@ -1384,6 +1389,14 @@ const JobPostList = () => {
 				/>
 			)}
 
+			{proposalTarget && (
+				<JobPostToProposalModal
+					id={proposalTarget}
+					onClose={() => setProposalTarget(null)}
+					onSuccess={(proposalId) => navigate(`/proposal/preview/${proposalId}?edit=1`)}
+				/>
+			)}
+
 			{bulkOpen && (
 				<ConfirmModal
 					icon={<DeleteOutline />}
@@ -1391,7 +1404,8 @@ const JobPostList = () => {
 					title={`Delete ${selected.size} job post${selected.size === 1 ? '' : 's'}?`}
 					description={
 						<>
-							You are about to delete <strong>{selected.size}</strong> job post{selected.size === 1 ? '' : 's'}. This cannot be undone.
+							You are about to delete <strong>{selected.size}</strong> job post
+							{selected.size === 1 ? '' : 's'}. This cannot be undone.
 						</>
 					}
 					confirmLabel={`Delete ${selected.size}`}
@@ -1410,7 +1424,9 @@ const JobPostList = () => {
 					title={`Retry analysis for ${failedSelectedCount} failed post${failedSelectedCount === 1 ? '' : 's'}?`}
 					description={
 						<>
-							Only posts with status <strong>Failed</strong> will be re-queued. Other selected rows are left untouched. If AI is currently paused, the posts wait until you resume it.
+							Only posts with status <strong>Failed</strong> will be re-queued. Other
+							selected rows are left untouched. If AI is currently paused, the posts wait
+							until you resume it.
 						</>
 					}
 					confirmLabel={`Retry ${failedSelectedCount}`}
@@ -1420,7 +1436,6 @@ const JobPostList = () => {
 					isLoading={bulkRetrying}
 				/>
 			)}
-
 		</>
 	)
 }
@@ -1937,7 +1952,9 @@ const PlatformLink = styled.a`
 	.arrow {
 		opacity: 0;
 		transform: translateX(-4px);
-		transition: opacity 150ms ease, transform 150ms ease;
+		transition:
+			opacity 150ms ease,
+			transform 150ms ease;
 	}
 
 	&:hover {
@@ -1956,7 +1973,9 @@ const PlatformLink = styled.a`
 
 	@media (prefers-reduced-motion: reduce) {
 		transition: none;
-		.arrow { transition: none; }
+		.arrow {
+			transition: none;
+		}
 	}
 `
 
@@ -2015,6 +2034,32 @@ const PlainNum = styled(Num)`
 const Muted = styled.span`
 	font-size: 13.5px;
 	color: ${T.textSecondary};
+`
+
+/* Dashed placeholder pill for empty cells — mirrors the pattern
+ * used across Leads / Clients / Website Requests so the full
+ * table reads as one design system. Pass a terse label like
+ * "no budget" instead of a lone em-dash. */
+const EmptyBadge = styled.span`
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 10px;
+	border-radius: 999px;
+	border: 1.5px dashed rgba(100, 116, 139, 0.4);
+	background: rgba(100, 116, 139, 0.06);
+	color: ${T.textSecondary};
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.4px;
+	text-transform: uppercase;
+	white-space: nowrap;
+	cursor: default;
+
+	svg {
+		font-size: 15px;
+		opacity: 0.7;
+	}
 `
 
 /* Date/time cell — same muted colour as `Muted` but refuses to
@@ -2141,8 +2186,7 @@ const CountryOption = styled.div<{ $active: boolean }>`
 	padding: 7px 10px;
 	border-radius: 10px;
 	cursor: pointer;
-	background: ${({ $active }) =>
-		$active ? 'rgba(15, 23, 42, 0.06)' : 'transparent'};
+	background: ${({ $active }) => ($active ? 'rgba(15, 23, 42, 0.06)' : 'transparent')};
 	transition: background 120ms ease;
 
 	.flag {
@@ -2212,7 +2256,7 @@ const BudgetPill = styled.span`
 
 const VerdictGKCell = ({ row }: { row: JobPostItem }) => {
 	const gk = row.aiResponse?.gatekeeper
-	if (!gk) return <Muted>—</Muted>
+	if (!gk) return <EmptyBadge>no gate</EmptyBadge>
 	const score = Math.round((gk.confidence ?? 0) * 100)
 	/* Reuse the EV cell's $v axis so the colour palette matches
 	 * exactly: fit=true → approve (green), fit=false → decline
@@ -2223,7 +2267,9 @@ const VerdictGKCell = ({ row }: { row: JobPostItem }) => {
 		<ScoreVerdictCell $v={verdict} title={title}>
 			<span className='num'>
 				{score}
-				<span className='scale' aria-hidden='true'>/100</span>
+				<span className='scale' aria-hidden='true'>
+					/100
+				</span>
 			</span>
 			<span className='meta'>{gk.fit ? 'Pass' : 'Reject'}</span>
 		</ScoreVerdictCell>
@@ -2233,12 +2279,14 @@ const VerdictGKCell = ({ row }: { row: JobPostItem }) => {
 const GatePassedCell = ({ row }: { row: JobPostItem }) => {
 	const gk = row.aiResponse?.gatekeeper
 	const ev = row.aiResponse?.evaluation
-	if (!gk && !ev) return <Muted>—</Muted>
+	if (!gk && !ev) return <EmptyBadge>no AI</EmptyBadge>
 	const passed = Boolean(ev)
 	return (
 		<GatePill
 			$pass={passed}
-			title={passed ? 'Passed to Sonnet evaluation' : 'Killed at gatekeeper — never reached Sonnet'}
+			title={
+				passed ? 'Passed to Sonnet evaluation' : 'Killed at gatekeeper — never reached Sonnet'
+			}
 		>
 			{passed ? 'Pass' : 'Reject'}
 		</GatePill>
@@ -2259,8 +2307,7 @@ const GatePill = styled.span<{ $pass: boolean }>`
 	/* Colours intentionally match the Status column palette so a
 	 * row's gate-pass pill reads in the same visual tone as a
 	 * Processed status chip (green) or a Failed chip (red). */
-	background: ${(p) =>
-		p.$pass ? 'rgba(34, 197, 94, 0.14)' : 'rgba(239, 68, 68, 0.14)'};
+	background: ${(p) => (p.$pass ? 'rgba(34, 197, 94, 0.14)' : 'rgba(239, 68, 68, 0.14)')};
 	color: ${(p) => (p.$pass ? '#15803d' : '#b91c1c')};
 `
 
@@ -2280,8 +2327,7 @@ const ScoreVerdictCell = styled.span<{ $v: VerdictValue }>`
 		bottom: 2px;
 		width: 2px;
 		border-radius: 999px;
-		background: ${({ $v }) =>
-			$v ? VERDICT_COLOR[$v] : 'rgba(148, 163, 184, 0.5)'};
+		background: ${({ $v }) => ($v ? VERDICT_COLOR[$v] : 'rgba(148, 163, 184, 0.5)')};
 	}
 
 	.num {
@@ -2311,8 +2357,7 @@ const ScoreVerdictCell = styled.span<{ $v: VerdictValue }>`
 		text-transform: uppercase;
 		line-height: 1;
 		align-self: center;
-		color: ${({ $v }) =>
-			$v ? VERDICT_COLOR[$v] : 'rgba(133, 131, 141, 0.9)'};
+		color: ${({ $v }) => ($v ? VERDICT_COLOR[$v] : 'rgba(133, 131, 141, 0.9)')};
 	}
 `
 
@@ -2394,4 +2439,3 @@ const LocationCell = styled.span`
 		white-space: nowrap;
 	}
 `
-

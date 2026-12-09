@@ -6,6 +6,14 @@ const statusColor: Record<ProposalStatus, string> = {
 	Sent: 'info',
 	Viewed: '#9155FD',
 	Replied: 'success',
+	// Non-terminal "stuck" state — amber keeps it visually "warm but off".
+	Suspended: '#ED6C02',
+	// Terminal neutral — job closed by client.
+	Closed: '#64748B',
+	// Terminal positive — became a paying client.
+	Won: '#0F9D58',
+	// Terminal negative — proposal is dead.
+	Lost: '#B00020',
 }
 
 const ProposalListItemStatus = ({ itemStatus }: { itemStatus: ProposalStatus }) => (

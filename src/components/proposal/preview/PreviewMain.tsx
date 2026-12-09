@@ -96,17 +96,22 @@ const PreviewMain = ({ proposal }: Props) => {
 					<GridItem xs={12} md={12}>
 						<InfoRow
 							icon={<CalendarTodayOutlined style={{ fontSize: 18 }} />}
-							label='PLatform'
+							label='Platform'
 						>
-							<Box display={'flex'} space={0.5} justify={'center'} align={'center'}>
-								<Text varient='body2'>{proposal.platform.title}</Text>
-								<img
-									src={proposal.platform.imageUrl}
-									alt='platformIcon'
-									style={{ maxWidth: 25 }}
-								/>
-							</Box>
-
+							{proposal.platform ? (
+								<Box display={'flex'} space={0.5} justify={'center'} align={'center'}>
+									<Text varient='body2'>{proposal.platform.title}</Text>
+									{proposal.platform.imageUrl && (
+										<img
+											src={proposal.platform.imageUrl}
+											alt='platformIcon'
+											style={{ maxWidth: 25 }}
+										/>
+									)}
+								</Box>
+							) : (
+								<Text varient='body2'>—</Text>
+							)}
 						</InfoRow>
 					</GridItem>
 
