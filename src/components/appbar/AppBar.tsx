@@ -5,6 +5,7 @@ import Box from '../box/Box'
 import Card from '../card/Card'
 import ProfileDropdown from './components/ProfileDropdown'
 import NotificationBell from './components/NotificationBell'
+import PersonalPulse from './components/PersonalPulse'
 import { T } from '../sales-analytics/_shared/tokens'
 
 const AppBar = () => {
@@ -31,11 +32,12 @@ const AppBar = () => {
 				<Card className='appbar-content'>
 					<Box
 						display='flex'
-						justify='flex-end'
+						justify='space-between'
 						align='center'
 						height='100%'
 						px={layout === 'horizontal' ? 20 : 0}
 					>
+						<PersonalPulse />
 						<Box display='flex' align='center' space={0.6}>
 							<ResourceGroup aria-label='Resources'>
 								<HashLink
