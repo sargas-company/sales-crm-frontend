@@ -325,26 +325,30 @@ const ConnectsCalculator = () => {
 							</svg>
 						</span>
 					</HeaderRight>
+					<HeaderActions>
+						<HeaderIconBtn
+							type='button'
+							data-kind='settings'
+							onClick={() => setSettingsOpen(true)}
+							aria-label='Rates & assumptions'
+							title='Rates & assumptions'
+						>
+							<SettingsOutlined sx={{ fontSize: 20 }} />
+						</HeaderIconBtn>
+						<HeaderIconBtn
+							type='button'
+							data-kind='reset'
+							onClick={() => setResetOpen(true)}
+							aria-label='Reset calculator'
+							title='Reset calculator'
+						>
+							<RestartAltRounded sx={{ fontSize: 20 }} />
+						</HeaderIconBtn>
+					</HeaderActions>
 				</Header>
 
 				{/* ── Grand total banner ──────────────────── */}
 				<GrandTotal>
-					<TopActions>
-						<SettingsBtn
-							type='button'
-							onClick={() => setSettingsOpen(true)}
-							aria-label='Rates & assumptions'
-						>
-							<SettingsOutlined sx={{ fontSize: 24 }} />
-						</SettingsBtn>
-						<ResetBtn
-							type='button'
-							onClick={() => setResetOpen(true)}
-							aria-label='Reset calculator'
-						>
-							<RestartAltRounded sx={{ fontSize: 24 }} />
-						</ResetBtn>
-					</TopActions>
 					<GrandHead>
 						<SpeedOutlined sx={{ fontSize: 18 }} />
 						Total with boosts · per month
@@ -920,74 +924,78 @@ const GrandTotal = styled.div`
 	box-shadow: 0 10px 28px -14px rgba(3, 105, 161, 0.45);
 `
 
-const gearIdleSpin = keyframes`
+const gearSpin = keyframes`
 	from { transform: rotate(0deg); }
 	to   { transform: rotate(360deg); }
 `
 
-const TopActions = styled.div`
-	position: absolute;
-	top: 14px;
-	right: 14px;
-	z-index: 2;
-	display: flex;
-	align-items: center;
-	gap: 10px;
-`
-
-const SettingsBtn = styled.button`
-	appearance: none;
-	display: block;
-	padding: 0;
-	margin: 0;
-	border: none;
-	background: transparent;
-	color: #fff;
-	cursor: pointer;
-	line-height: 0;
-	font-size: 0;
-
-	svg {
-		display: block;
-		animation: ${gearIdleSpin} 14s linear infinite;
-	}
-
-	&:active svg {
-		animation-duration: 1.2s;
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		svg {
-			animation: none;
-		}
-	}
-`
-
-/* Reset — same chrome as the gear, sits just to the left. The
- * restart glyph does a short flip when the button is pressed, so
- * the click carries a clear "reset!" micro-feedback. */
 const resetFlip = keyframes`
 	0%   { transform: rotate(0deg); }
 	100% { transform: rotate(-360deg); }
 `
 
-const ResetBtn = styled.button`
+const HeaderActions = styled.div`
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	flex-shrink: 0;
+`
+
+const HeaderIconBtn = styled.button`
 	appearance: none;
-	display: block;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
 	padding: 0;
 	margin: 0;
-	border: none;
-	background: transparent;
-	color: #fff;
+	border: 1px solid ${INK_10};
+	border-radius: 10px;
+	background: #fff;
+	color: ${INK_60};
 	cursor: pointer;
 	line-height: 0;
 	font-size: 0;
+	transition:
+		border-color 0.15s ease,
+		color 0.15s ease;
+
+	&:hover {
+		border-color: ${PRIMARY};
+		color: ${PRIMARY};
+	}
+
+	&:focus-visible {
+		outline: 2px solid ${PRIMARY};
+		outline-offset: 2px;
+	}
 
 	svg {
 		display: block;
 	}
-	&:active svg {
+
+	&[data-kind='settings'] svg {
+		animation: ${gearSpin} 14s linear infinite;
+	}
+	&[data-kind='settings']:hover svg {
+		animation-duration: 2s;
+	}
+
+	&[data-kind='reset'] svg {
+		transition: transform 0.5s cubic-bezier(0.34, 1.35, 0.64, 1);
+	}
+	&[data-kind='reset']:hover svg {
+		transform: rotate(-180deg);
+	}
+	&[data-kind='reset']:active svg {
 		animation: ${resetFlip} 0.7s cubic-bezier(0.34, 1.35, 0.64, 1);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		svg {
+			animation: none !important;
+		}
 	}
 `
 
