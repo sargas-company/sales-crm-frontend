@@ -329,20 +329,22 @@ const ConnectsCalculator = () => {
 
 				{/* ── Grand total banner ──────────────────── */}
 				<GrandTotal>
-					<SettingsBtn
-						type='button'
-						onClick={() => setSettingsOpen(true)}
-						aria-label='Rates & assumptions'
-					>
-						<SettingsOutlined sx={{ fontSize: 24 }} />
-					</SettingsBtn>
-					<ResetBtn
-						type='button'
-						onClick={() => setResetOpen(true)}
-						aria-label='Reset calculator'
-					>
-						<RestartAltRounded sx={{ fontSize: 24 }} />
-					</ResetBtn>
+					<TopActions>
+						<SettingsBtn
+							type='button'
+							onClick={() => setSettingsOpen(true)}
+							aria-label='Rates & assumptions'
+						>
+							<SettingsOutlined sx={{ fontSize: 24 }} />
+						</SettingsBtn>
+						<ResetBtn
+							type='button'
+							onClick={() => setResetOpen(true)}
+							aria-label='Reset calculator'
+						>
+							<RestartAltRounded sx={{ fontSize: 24 }} />
+						</ResetBtn>
+					</TopActions>
 					<GrandHead>
 						<SpeedOutlined sx={{ fontSize: 18 }} />
 						Total with boosts · per month
@@ -923,10 +925,17 @@ const gearIdleSpin = keyframes`
 	to   { transform: rotate(360deg); }
 `
 
-const SettingsBtn = styled.button`
+const TopActions = styled.div`
 	position: absolute;
-	right: -18px;
+	top: 14px;
+	right: 14px;
 	z-index: 2;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+`
+
+const SettingsBtn = styled.button`
 	appearance: none;
 	display: block;
 	padding: 0;
@@ -963,9 +972,6 @@ const resetFlip = keyframes`
 `
 
 const ResetBtn = styled.button`
-	position: absolute;
-	right: 14px;
-	z-index: 2;
 	appearance: none;
 	display: block;
 	padding: 0;
