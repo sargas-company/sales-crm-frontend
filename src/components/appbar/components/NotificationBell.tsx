@@ -56,8 +56,10 @@ const NotificationBell = () => {
 	// Skip the attention request entirely when the caller lacks the
 	// gate — RTK Query's `skip` option prevents the fetch, so no 403
 	// hits the network for Regular Manager.
-	const { data } = useGetAttentionQuery(undefined, {
-		pollingInterval: 120_000,
+	const { data, refetch } = useGetAttentionQuery(undefined, {
+		pollingInterval: 60_000,
+		refetchOnFocus: true,
+		refetchOnReconnect: true,
 		skip: !canView,
 	})
 	const items = data?.items ?? []
@@ -85,6 +87,10 @@ const NotificationBell = () => {
 			if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current)
 			setClosing(false)
 			setOpen(true)
+			// Opening the bell is an explicit "give me the current state"
+			// signal — force a fresh fetch so stale items a user has
+			// already cleared disappear immediately.
+			if (canView) refetch()
 		}
 	}
 
