@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import styled, { ThemeProvider as StyledThemeProvider } from 'styled-components'
 import { useNavigate } from 'react-router-dom'
 import useTheme from '../../theme/useTheme'
@@ -6,6 +7,8 @@ import Card from '../card/Card'
 import ProfileDropdown from './components/ProfileDropdown'
 import NotificationBell from './components/NotificationBell'
 import PersonalPulse from './components/PersonalPulse'
+import HeaderPanel from './components/HeaderPanel'
+import WidgetsSwitch from './components/WidgetsSwitch'
 import { T } from '../sales-analytics/_shared/tokens'
 
 const AppBar = () => {
@@ -17,6 +20,7 @@ const AppBar = () => {
 		},
 	} = useTheme()
 	const navigate = useNavigate()
+	const [expanded, setExpanded] = useState(false)
 
 	return (
 		<StyledThemeProvider theme={(outer) => ({ ...outer, mode, appBarBlur })}>
@@ -27,17 +31,21 @@ const AppBar = () => {
 						: appBarPosition === 'static'
 							? 'appbar-static'
 							: 'appbar-fixed'
-				} ${layout === 'horizontal' ? 'no_padding' : ''}`}
+				} ${layout === 'horizontal' ? 'no_padding' : ''} ${expanded ? 'is-expanded' : ''}`}
 			>
 				<Card className='appbar-content'>
 					<Box
 						display='flex'
 						justify='space-between'
 						align='center'
-						height='100%'
+						height='64px'
 						px={layout === 'horizontal' ? 20 : 0}
 					>
-						<PersonalPulse />
+						<Box display='flex' align='center' space={0.8}>
+							<WidgetsSwitch checked={expanded} onToggle={() => setExpanded((v) => !v)} />
+							<LeftDivider aria-hidden='true' />
+							<PersonalPulse />
+						</Box>
 						<Box display='flex' align='center' space={0.6}>
 							<ResourceGroup aria-label='Resources'>
 								<HashLink
@@ -60,6 +68,7 @@ const AppBar = () => {
 							<ProfileDropdown />
 						</Box>
 					</Box>
+					<HeaderPanel open={expanded} onClose={() => setExpanded(false)} />
 				</Card>
 			</StyledAppBar>
 		</StyledThemeProvider>
@@ -112,13 +121,23 @@ const Hash = styled('span')`
 	margin-right: 5px;
 `
 
+const LeftDivider = styled('span')`
+	display: inline-block;
+	width: 1px;
+	height: 28px;
+	background: rgba(15, 23, 42, 0.12);
+	margin: 0 4px;
+`
+
 const StyledAppBar = styled('header')`
 	min-height: ${({ theme }) => `${theme.spacing!.xxxl + theme.spacing!.lg}px`};
+	max-height: ${({ theme }) => `${theme.spacing!.xxxl + theme.spacing!.lg}px`};
 	width: 100%;
 	top: 0px;
 	left: auto;
 	right: 0px;
 	padding: 0 ${({ theme }) => `${theme.spacing!.lg}px`};
+	overflow: visible;
 	z-index: ${({ theme }) => theme.zIndex!.overlay};
 	&.no_padding {
 		padding: 0;
@@ -136,6 +155,14 @@ const StyledAppBar = styled('header')`
 	&.no_padding > .appbar-content {
 		padding: 0;
 	}
+	&.is-expanded {
+		z-index: 1100;
+	}
+	&.is-expanded > .appbar-content {
+		background: #ffffff;
+		backdrop-filter: none;
+		transition: background 180ms ease;
+	}
 	& > .appbar-content {
 		display: flex;
 		flex-direction: column;
@@ -146,10 +173,11 @@ const StyledAppBar = styled('header')`
 					}, transparent);`
 				: ''}
 		width: 100%;
-		height: 100%;
+		height: auto;
 		flex: 0 0 auto;
 		padding: 0 ${({ theme }) => `${theme.spacing!.lg}px`};
 		border-radius: 0 0 28px 28px;
+		overflow: hidden;
 		transition: padding 300ms;
 		${({ theme }) => (theme.appBarBlur ? `backdrop-filter: blur(10px);` : '')}
 		z-index: ${({ theme }) => theme.zIndex!.overlay};

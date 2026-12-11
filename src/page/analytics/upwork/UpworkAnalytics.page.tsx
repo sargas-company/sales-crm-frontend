@@ -1289,6 +1289,50 @@ const UpworkAnalyticsPage = () => {
 				)}
 
 				{profileId && analytics && (
+					<div ref={positionsChartRef} id='positions-chart'>
+						<SectionCard
+							title='Position per phrase'
+							hint='Daily rank (from the Positions entity), one line per client profile. Lower is better.'
+						>
+							<ChartWrap>
+								<PhraseSelectorRow>
+									<label>Phrase:</label>
+									<InlineSelect
+										value={positionsPhrase}
+										onChange={(e) => setPositionsPhrase(e.target.value)}
+									>
+										{positionsPhrase &&
+											!analytics.positionPhrases.includes(positionsPhrase) && (
+												<option value={positionsPhrase}>
+													{positionsPhrase} (no data in range)
+												</option>
+											)}
+										{analytics.positionPhrases.map((p) => (
+											<option key={p} value={p}>
+												{p}
+											</option>
+										))}
+									</InlineSelect>
+								</PhraseSelectorRow>
+								{positionSeriesByClient.length === 0 ? (
+									<EmptyChart>
+										{analytics.positionPhrases.length === 0
+											? 'This profile has no daily positions recorded in the selected range.'
+											: 'No positions recorded for this phrase in range.'}
+									</EmptyChart>
+								) : (
+									<PositionsMultiLineChart
+										key={`position-phrase-${resetKey}-${positionsPhrase}`}
+										series={positionSeriesByClient}
+										markers={analytics.changeLogMarkers}
+									/>
+								)}
+							</ChartWrap>
+						</SectionCard>
+					</div>
+				)}
+
+				{profileId && analytics && (
 					<SectionCard
 						title='Weekly trends'
 						hint='Four independent charts — each metric gets its own Y-axis so small-magnitude series are not flat-lined by big ones. Dashed verticals mark change-log entries.'
@@ -1332,50 +1376,6 @@ const UpworkAnalyticsPage = () => {
 							)}
 						</ChartWrap>
 					</SectionCard>
-				)}
-
-				{profileId && analytics && (
-					<div ref={positionsChartRef} id='positions-chart'>
-						<SectionCard
-							title='Position per phrase'
-							hint='Daily rank (from the Positions entity), one line per client profile. Lower is better.'
-						>
-							<ChartWrap>
-								<PhraseSelectorRow>
-									<label>Phrase:</label>
-									<InlineSelect
-										value={positionsPhrase}
-										onChange={(e) => setPositionsPhrase(e.target.value)}
-									>
-										{positionsPhrase &&
-											!analytics.positionPhrases.includes(positionsPhrase) && (
-												<option value={positionsPhrase}>
-													{positionsPhrase} (no data in range)
-												</option>
-											)}
-										{analytics.positionPhrases.map((p) => (
-											<option key={p} value={p}>
-												{p}
-											</option>
-										))}
-									</InlineSelect>
-								</PhraseSelectorRow>
-								{positionSeriesByClient.length === 0 ? (
-									<EmptyChart>
-										{analytics.positionPhrases.length === 0
-											? 'This profile has no daily positions recorded in the selected range.'
-											: 'No positions recorded for this phrase in range.'}
-									</EmptyChart>
-								) : (
-									<PositionsMultiLineChart
-										key={`position-phrase-${resetKey}-${positionsPhrase}`}
-										series={positionSeriesByClient}
-										markers={analytics.changeLogMarkers}
-									/>
-								)}
-							</ChartWrap>
-						</SectionCard>
-					</div>
 				)}
 
 					</InnerStack>
