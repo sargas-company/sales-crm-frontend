@@ -10,7 +10,7 @@ import {
 import { useGetMeQuery } from '../../../store/auth/authApi'
 import { useGetProposalAnalyticsQuery } from '../../../store/proposals/proposalsApi'
 import { useGetFinanceAnalyticsQuery } from '../../../store/finance-weekly/financeWeeklyApi'
-import { useGetPayrollSummaryQuery } from '../../../store/payroll/payrollApi'
+import { useGetPayrollQuery } from '../../../store/payroll/payrollApi'
 import usePermissions from '../../../hooks/usePermissions'
 
 interface HeaderPanelProps {
@@ -411,21 +411,32 @@ const FinanceMarginWidget = ({ open }: { open: boolean }) => {
 
 	const month = monthsAll.find((m) => m.sequenceInYear === clampedSeq)
 
-	/* Payroll summary for the selected month — gives us the ACTUAL
-	 * paid salary (companyCost − outstanding) instead of the
-	 * accrual-based salaryCost that the finance analytics returns. */
+	/* Full payroll list for the selected month — we compute paid
+	 * salary ourselves by summing `companyCost` across PayrollEntry
+	 * rows where `status === 'PAID'`. The backend summary's
+	 * `outstanding` field is NOT the unpaid amount — it is the sum
+	 * of per-entry `remainingToPay` (stored at entry creation),
+	 * which does not flip to 0 when an entry is marked PAID, so it
+	 * can't be used as a "paid vs unpaid" split. */
 	const {
-		data: payroll,
+		data: payrollList,
 		isLoading: payrollLoading,
 		isFetching: payrollFetching,
-	} = useGetPayrollSummaryQuery(
+	} = useGetPayrollQuery(
 		open && canView ? { year, month: clampedSeq } : skipToken,
 		{ refetchOnMountOrArgChange: true },
 	)
 
-	const totalSalaryAccrued = parseFloat(payroll?.companyCost ?? '0')
-	const outstandingSalary = parseFloat(payroll?.outstanding ?? '0')
-	const paidSalary = Math.max(0, totalSalaryAccrued - outstandingSalary)
+	const entries = payrollList?.data ?? []
+	const totalSalaryAccrued = entries.reduce(
+		(s, e) => s + (parseFloat(e.companyCost) || 0),
+		0,
+	)
+	const paidSalary = entries
+		.filter((e) => e.status === 'PAID')
+		.reduce((s, e) => s + (parseFloat(e.companyCost) || 0), 0)
+	const paidCount = entries.filter((e) => e.status === 'PAID').length
+	const totalCount = entries.length
 
 	const revenueReceived = month?.revenueReceived ?? 0
 	const revenuePipeline = month?.revenuePipeline ?? 0
@@ -522,7 +533,7 @@ const FinanceMarginWidget = ({ open }: { open: boolean }) => {
 							<FinTileSmallLbl>salary</FinTileSmallLbl>
 							<FinTileDotSep>·</FinTileDotSep>
 							<FinTileSubLbl>
-								{payroll?.paidCount ?? 0} of {payroll?.count ?? month.headcount} paid
+								{paidCount} of {totalCount || month.headcount} paid
 							</FinTileSubLbl>
 						</FinTileSubRow>
 					</FinTile>
