@@ -2,6 +2,7 @@ import { useState } from 'react'
 import styled, { ThemeProvider as StyledThemeProvider } from 'styled-components'
 import { useNavigate } from 'react-router-dom'
 import useTheme from '../../theme/useTheme'
+import usePermissions from '../../hooks/usePermissions'
 import Box from '../box/Box'
 import Card from '../card/Card'
 import ProfileDropdown from './components/ProfileDropdown'
@@ -20,6 +21,12 @@ const AppBar = () => {
 		},
 	} = useTheme()
 	const navigate = useNavigate()
+	const { has } = usePermissions()
+	/* Dashboard widgets panel is Owner-only. `finances_weekly:view`
+	 * is granted to Owner only (per role preset) and acts as the
+	 * Owner-gate proxy so Admin/Regular managers see the previous
+	 * header with no toggle, no divider, no expand panel at all. */
+	const canSeeWidgets = has('finances_weekly:view')
 	const [expanded, setExpanded] = useState(false)
 
 	return (
@@ -31,7 +38,7 @@ const AppBar = () => {
 						: appBarPosition === 'static'
 							? 'appbar-static'
 							: 'appbar-fixed'
-				} ${layout === 'horizontal' ? 'no_padding' : ''} ${expanded ? 'is-expanded' : ''}`}
+				} ${layout === 'horizontal' ? 'no_padding' : ''} ${canSeeWidgets && expanded ? 'is-expanded' : ''}`}
 			>
 				<Card className='appbar-content'>
 					<Box
@@ -42,8 +49,15 @@ const AppBar = () => {
 						px={layout === 'horizontal' ? 20 : 0}
 					>
 						<Box display='flex' align='center' space={0.8}>
-							<WidgetsSwitch checked={expanded} onToggle={() => setExpanded((v) => !v)} />
-							<LeftDivider aria-hidden='true' />
+							{canSeeWidgets && (
+								<>
+									<WidgetsSwitch
+										checked={expanded}
+										onToggle={() => setExpanded((v) => !v)}
+									/>
+									<LeftDivider aria-hidden='true' />
+								</>
+							)}
 							<PersonalPulse />
 						</Box>
 						<Box display='flex' align='center' space={0.6}>
@@ -68,7 +82,12 @@ const AppBar = () => {
 							<ProfileDropdown />
 						</Box>
 					</Box>
-					<HeaderPanel open={expanded} onClose={() => setExpanded(false)} />
+					{canSeeWidgets && (
+						<HeaderPanel
+							open={expanded}
+							onClose={() => setExpanded(false)}
+						/>
+					)}
 				</Card>
 			</StyledAppBar>
 		</StyledThemeProvider>
