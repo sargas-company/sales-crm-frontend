@@ -393,13 +393,16 @@ const FinanceMarginWidget = ({ open }: { open: boolean }) => {
 	const { has } = usePermissions()
 	const canView = has('finances_weekly:view')
 	const year = new Date().getFullYear()
-	const { data, isLoading, isFetching } = useGetFinanceAnalyticsQuery(
+	const { data, isLoading } = useGetFinanceAnalyticsQuery(
 		open && canView ? { year, scope: 'thisYear' } : skipToken,
 		{ refetchOnMountOrArgChange: true },
 	)
 
 	const currentMonthIdx = new Date().getMonth() + 1 /* 1-based */
-	const [selectedSeq, setSelectedSeq] = useState<number>(currentMonthIdx)
+	/* Default the picker to the previous (just-completed) month; the
+	 * currently running month stays accessible via the right chevron. */
+	const defaultSelectedSeq = Math.max(1, currentMonthIdx - 1)
+	const [selectedSeq, setSelectedSeq] = useState<number>(defaultSelectedSeq)
 
 	const monthsAll = data?.monthlyPnl?.months ?? []
 	const minSeq = monthsAll[0]?.sequenceInYear ?? 1
@@ -418,11 +421,7 @@ const FinanceMarginWidget = ({ open }: { open: boolean }) => {
 	 * of per-entry `remainingToPay` (stored at entry creation),
 	 * which does not flip to 0 when an entry is marked PAID, so it
 	 * can't be used as a "paid vs unpaid" split. */
-	const {
-		data: payrollList,
-		isLoading: payrollLoading,
-		isFetching: payrollFetching,
-	} = useGetPayrollQuery(
+	const { data: payrollList, isLoading: payrollLoading } = useGetPayrollQuery(
 		open && canView ? { year, month: clampedSeq } : skipToken,
 		{ refetchOnMountOrArgChange: true },
 	)
@@ -466,8 +465,13 @@ const FinanceMarginWidget = ({ open }: { open: boolean }) => {
 		return <FinanceEmpty>Requires finances access.</FinanceEmpty>
 	}
 
-	const loading =
-		minShow || isLoading || isFetching || payrollLoading || payrollFetching
+	/* `isFetching`/`payrollFetching` stay true during background
+	 * refetches triggered by month switching; using them here would
+	 * flash the skeleton on every arrow click. The initial-load
+	 * signals (`isLoading`/`payrollLoading`) are true only until the
+	 * first response lands, so after the panel's initial 1 s skeleton
+	 * (minShow) month switches animate smoothly through useCountUp. */
+	const loading = minShow || isLoading || payrollLoading
 
 	if (loading || !month) {
 		return <FinanceSkeleton />
