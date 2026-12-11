@@ -180,6 +180,7 @@ const StyledAppBar = styled('header')`
 	&.is-expanded > .appbar-content {
 		background: #ffffff;
 		backdrop-filter: none;
+		overflow: hidden;
 		transition: background 180ms ease;
 	}
 	& > .appbar-content {
@@ -196,7 +197,7 @@ const StyledAppBar = styled('header')`
 		flex: 0 0 auto;
 		padding: 0 ${({ theme }) => `${theme.spacing!.lg}px`};
 		border-radius: 0 0 28px 28px;
-		overflow: hidden;
+		overflow: visible;
 		transition: padding 300ms;
 		${({ theme }) => (theme.appBarBlur ? `backdrop-filter: blur(10px);` : '')}
 		z-index: ${({ theme }) => theme.zIndex!.overlay};
