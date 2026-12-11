@@ -10,6 +10,7 @@ import {
 import { useGetMeQuery } from '../../../store/auth/authApi'
 import { useGetProposalAnalyticsQuery } from '../../../store/proposals/proposalsApi'
 import { useGetFinanceAnalyticsQuery } from '../../../store/finance-weekly/financeWeeklyApi'
+import { useGetPayrollSummaryQuery } from '../../../store/payroll/payrollApi'
 import usePermissions from '../../../hooks/usePermissions'
 
 interface HeaderPanelProps {
@@ -394,7 +395,7 @@ const FinanceMarginWidget = ({ open }: { open: boolean }) => {
 	const year = new Date().getFullYear()
 	const { data, isLoading, isFetching } = useGetFinanceAnalyticsQuery(
 		open && canView ? { year, scope: 'thisYear' } : skipToken,
-		{ refetchOnMountOrArgChange: true }
+		{ refetchOnMountOrArgChange: true },
 	)
 
 	const currentMonthIdx = new Date().getMonth() + 1 /* 1-based */
@@ -404,61 +405,64 @@ const FinanceMarginWidget = ({ open }: { open: boolean }) => {
 	const minSeq = monthsAll[0]?.sequenceInYear ?? 1
 	const maxSeq = Math.min(
 		currentMonthIdx,
-		monthsAll[monthsAll.length - 1]?.sequenceInYear ?? currentMonthIdx
+		monthsAll[monthsAll.length - 1]?.sequenceInYear ?? currentMonthIdx,
 	)
 	const clampedSeq = Math.min(Math.max(selectedSeq, minSeq), maxSeq || 1)
 
 	const month = monthsAll.find((m) => m.sequenceInYear === clampedSeq)
-	const prev = monthsAll.find((m) => m.sequenceInYear === clampedSeq - 1)
 
-	const earnings = month?.revenueReceived ?? 0
-	const prevEarnings = prev?.revenueReceived ?? 0
-	const delta = earnings - prevEarnings
+	/* Payroll summary for the selected month — gives us the ACTUAL
+	 * paid salary (companyCost − outstanding) instead of the
+	 * accrual-based salaryCost that the finance analytics returns. */
+	const {
+		data: payroll,
+		isLoading: payrollLoading,
+		isFetching: payrollFetching,
+	} = useGetPayrollSummaryQuery(
+		open && canView ? { year, month: clampedSeq } : skipToken,
+		{ refetchOnMountOrArgChange: true },
+	)
+
+	const totalSalaryAccrued = parseFloat(payroll?.companyCost ?? '0')
+	const outstandingSalary = parseFloat(payroll?.outstanding ?? '0')
+	const paidSalary = Math.max(0, totalSalaryAccrued - outstandingSalary)
+
+	const revenueReceived = month?.revenueReceived ?? 0
+	const revenuePipeline = month?.revenuePipeline ?? 0
+	const earnings = revenueReceived + revenuePipeline
 	const marginVal = month?.margin ?? 0
 	const marginPct = month?.marginPercent ?? 0
 	const marginAvailable = month?.margin != null
-	const salaryCost = month?.salaryCost ?? 0
-	const revenuePipeline = month?.revenuePipeline ?? 0
 
-	/* Two progress bars: salary paid vs typical month, revenue
-	 * received vs expected (received + pipeline). */
-	const paidMonths = monthsAll.filter((m) => m.salaryCost > 0)
-	const avgSalary =
-		paidMonths.length > 0
-			? paidMonths.reduce((s, m) => s + m.salaryCost, 0) / paidMonths.length
-			: 0
 	const salaryPct =
-		avgSalary > 0
-			? Math.min(100, Math.round((salaryCost / avgSalary) * 100))
-			: salaryCost > 0
-				? 100
-				: 0
-	const totalExpectedRev = earnings + revenuePipeline
-	const revenuePct = totalExpectedRev > 0 ? Math.round((earnings / totalExpectedRev) * 100) : 0
+		totalSalaryAccrued > 0
+			? Math.min(100, Math.round((paidSalary / totalSalaryAccrued) * 100))
+			: 0
+	const revenuePct = earnings > 0 ? Math.round((revenueReceived / earnings) * 100) : 0
 
 	/* Animated values — smooth count-up on mount and month switch.
 	 * Resets to 0 on each panel open (resetKey = `open`). */
 	const animEarnings = useCountUp(earnings, open)
-	const animDelta = useCountUp(Math.abs(delta), open)
-	const animSalary = useCountUp(salaryCost, open)
+	const animSalary = useCountUp(paidSalary, open)
 	const animMargin = useCountUp(Math.abs(marginVal), open)
 	const animMarginPct = useCountUp(marginPct, open)
 	const animSalaryPct = useCountUp(salaryPct, open)
 	const animRevenuePct = useCountUp(revenuePct, open)
 
+	const minShow = useOpenSkeleton(open)
+
 	if (!canView) {
 		return <FinanceEmpty>Requires finances access.</FinanceEmpty>
 	}
 
-	const minShow = useOpenSkeleton(open)
-	const loading = minShow || isLoading || isFetching
+	const loading =
+		minShow || isLoading || isFetching || payrollLoading || payrollFetching
 
 	if (loading || !month) {
 		return <FinanceSkeleton />
 	}
 
 	const earningsParts = formatMoneyParts(animEarnings)
-	const deltaParts = formatMoneyParts(animDelta)
 	const salaryParts = formatMoneyParts(animSalary)
 	const marginParts = formatMoneyParts(animMargin)
 	const PILLS = 22
@@ -500,7 +504,7 @@ const FinanceMarginWidget = ({ open }: { open: boolean }) => {
 				</FinTop>
 
 				<FinEarningsBlock>
-					<FinLabel>Earnings</FinLabel>
+					<FinLabel>Earnings (income + revenue)</FinLabel>
 					<FinBigNum>
 						<FinCur>$</FinCur>
 						{earningsParts.int}
@@ -518,7 +522,7 @@ const FinanceMarginWidget = ({ open }: { open: boolean }) => {
 							<FinTileSmallLbl>salary</FinTileSmallLbl>
 							<FinTileDotSep>·</FinTileDotSep>
 							<FinTileSubLbl>
-								{month.headcount} employee{month.headcount === 1 ? '' : 's'}
+								{payroll?.paidCount ?? 0} of {payroll?.count ?? month.headcount} paid
 							</FinTileSubLbl>
 						</FinTileSubRow>
 					</FinTile>
@@ -537,37 +541,6 @@ const FinanceMarginWidget = ({ open }: { open: boolean }) => {
 						</FinTileSubRow>
 					</FinTile>
 				</FinTiles>
-
-				{prev && (
-					<WhiteDeltaCard>
-						<WhiteDeltaLeft>
-							<WhiteDeltaBig $positive={delta >= 0}>
-								{delta >= 0 ? '+' : '−'}${deltaParts.int}
-								<WhiteDeltaCents>.{deltaParts.dec}</WhiteDeltaCents>
-							</WhiteDeltaBig>
-							<WhiteDeltaLbl>since {prev.label}</WhiteDeltaLbl>
-						</WhiteDeltaLeft>
-						<WhiteDeltaChart>
-							{(() => {
-								const trail = monthsAll
-									.filter((m) => m.sequenceInYear <= clampedSeq)
-									.slice(-6)
-								const peak = Math.max(1, ...trail.map((m) => m.revenueReceived))
-								return trail.map((m) => {
-									const h = Math.max(12, Math.round((m.revenueReceived / peak) * 100))
-									const isSelected = m.sequenceInYear === clampedSeq
-									return (
-										<TrailBar
-											key={m.monthId}
-											style={{ height: `${h}%` }}
-											$selected={isSelected}
-										/>
-									)
-								})
-							})()}
-						</WhiteDeltaChart>
-					</WhiteDeltaCard>
-				)}
 
 				<ProgressStack>
 					<ProgressRow>
@@ -717,65 +690,6 @@ const FinCents = styled.span`
 	letter-spacing: -0.5px;
 `
 
-const WhiteDeltaCard = styled.div`
-	background: #ffffff;
-	border-radius: 20px;
-	padding: 14px 18px;
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	justify-content: space-between;
-	gap: 14px;
-`
-
-const WhiteDeltaLeft = styled.div`
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	min-width: 0;
-`
-
-const WhiteDeltaChart = styled.div`
-	display: inline-flex;
-	align-items: flex-end;
-	gap: 3px;
-	height: 38px;
-	flex-shrink: 0;
-`
-
-const TrailBar = styled.span<{ $selected: boolean }>`
-	width: 8px;
-	border-radius: 3px 3px 2px 2px;
-	background: ${({ $selected }) => ($selected ? ORANGE : 'rgba(15, 23, 42, 0.14)')};
-	transition:
-		height 320ms cubic-bezier(0.22, 1, 0.36, 1),
-		background 180ms ease;
-`
-
-const WhiteDeltaBig = styled.span<{ $positive: boolean }>`
-	font-size: 22px;
-	font-weight: 800;
-	color: #0f172a;
-	letter-spacing: -0.5px;
-	line-height: 1;
-	font-variant-numeric: tabular-nums;
-	display: inline-flex;
-	align-items: baseline;
-`
-
-const WhiteDeltaCents = styled.span`
-	font-size: 15px;
-	font-weight: 700;
-	color: currentColor;
-	opacity: 0.55;
-`
-
-const WhiteDeltaLbl = styled.span`
-	font-size: 12px;
-	font-weight: 600;
-	color: rgba(15, 23, 42, 0.5);
-`
-
 const FinTiles = styled.div`
 	display: grid;
 	grid-template-columns: repeat(2, 1fr);
@@ -913,17 +827,6 @@ const FinanceSkeleton = () => (
 				<Skel $dark $w={140} $h={12} $r={4} $mt={6} />
 			</FinTile>
 		</FinTiles>
-		<WhiteDeltaCard>
-			<WhiteDeltaLeft>
-				<Skel $w={140} $h={22} $r={6} />
-				<Skel $w={110} $h={12} $r={4} $mt={4} />
-			</WhiteDeltaLeft>
-			<WhiteDeltaChart>
-				{Array.from({ length: 6 }, (_, i) => (
-					<Skel key={i} $w={8} $h={24 + (i % 3) * 6} $r={3} />
-				))}
-			</WhiteDeltaChart>
-		</WhiteDeltaCard>
 		<ProgressStack>
 			<ProgressRow>
 				<ProgressHead>
