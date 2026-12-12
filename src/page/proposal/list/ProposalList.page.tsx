@@ -155,11 +155,6 @@ const ProposalList = () => {
 			setFollowupBusy(false)
 		}
 	}
-	const [createProposal, { isLoading: isCreating }] = useCreateProposalMutation()
-	const [createOpen, setCreateOpen] = useState(false)
-	const [createTitle, setCreateTitle] = useState('')
-	const [createType, setCreateType] = useState<ProposalType>('Invite')
-	const [createJobUrl, setCreateJobUrl] = useState('')
 
 	useEffect(() => {
 		setPage(1)
@@ -277,31 +272,7 @@ const ProposalList = () => {
 			}
 		: undefined
 
-	const resetCreateDraft = () => {
-		setCreateTitle('')
-		setCreateType('Invite')
-		setCreateJobUrl('')
-	}
 
-	const handleCreate = async () => {
-		const title = createTitle.trim()
-		if (!title) {
-			showToast('Title is required', 'warning')
-			return
-		}
-		try {
-			const created = await createProposal({
-				title,
-				proposalType: createType,
-				jobUrl: createJobUrl.trim() || undefined,
-			}).unwrap()
-			setCreateOpen(false)
-			resetCreateDraft()
-			navigate(`/proposal/preview/${created.id}?edit=1`)
-		} catch {
-			showToast('Failed to create proposal', 'error')
-		}
-	}
 
 	const runBulkDelete = async () => {
 		setBulkDeleting(true)
@@ -560,7 +531,10 @@ const ProposalList = () => {
 								</div>
 							</div>
 							<PermissionGate permission='proposals:create'>
-								<NewProposalBtn type='button' onClick={() => setCreateOpen(true)}>
+								<NewProposalBtn
+								type='button'
+								onClick={() => navigate('/proposal/create')}
+							>
 									<AddRounded sx={{ fontSize: 18 }} />
 									New proposal
 								</NewProposalBtn>
@@ -755,67 +729,6 @@ const ProposalList = () => {
 				/>
 			)}
 
-			{createOpen && (
-				<CreateModalBackdrop onClick={() => (isCreating ? undefined : setCreateOpen(false))}>
-					<CreateModal onClick={(e) => e.stopPropagation()}>
-						<CreateHead>
-							<AddRounded sx={{ fontSize: 18 }} />
-							New proposal
-						</CreateHead>
-						<CreateBody>
-							<CreateField>
-								<label>Title</label>
-								<input
-									type='text'
-									value={createTitle}
-									onChange={(e) => setCreateTitle(e.target.value)}
-									placeholder='Short, descriptive title'
-									autoFocus
-									maxLength={240}
-								/>
-							</CreateField>
-							<CreateField>
-								<label>Type</label>
-								<select
-									value={createType}
-									onChange={(e) => setCreateType(e.target.value as ProposalType)}
-								>
-									{PROPOSAL_TYPE_VALUES.filter((t) => t !== 'Bid').map((t) => (
-										<option key={t} value={t}>
-											{typeLabel(t)}
-										</option>
-									))}
-								</select>
-							</CreateField>
-							<CreateField>
-								<label>Job URL (optional)</label>
-								<input
-									type='text'
-									value={createJobUrl}
-									onChange={(e) => setCreateJobUrl(e.target.value)}
-									placeholder='https://www.upwork.com/jobs/~01…'
-								/>
-							</CreateField>
-						</CreateBody>
-						<CreateFooter>
-							<CreateCancel
-								type='button'
-								onClick={() => setCreateOpen(false)}
-								disabled={isCreating}
-							>
-								Cancel
-							</CreateCancel>
-							<CreateConfirm
-								type='button'
-								onClick={handleCreate}
-								disabled={isCreating || !createTitle.trim()}
-							>
-								{isCreating ? 'Creating…' : 'Create'}
-							</CreateConfirm>
-						</CreateFooter>
-					</CreateModal>
-				</CreateModalBackdrop>
-			)}
 		</>
 	)
 }
@@ -1161,6 +1074,54 @@ const CreateField = styled.label`
 		border-color: ${T.primary};
 		box-shadow: 0 0 0 3px rgba(3, 105, 161, 0.1);
 	}
+`
+
+const TypePickerHint = styled.p`
+	margin: 0 0 4px;
+	font-size: 12.5px;
+	color: rgba(15, 23, 42, 0.6);
+	line-height: 1.4;
+`
+
+const TypePickerRow = styled.div`
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+`
+
+const TypeChoice = styled.button`
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
+	padding: 14px 16px;
+	border-radius: 12px;
+	border: 1px solid #e2e8f0;
+	background: #ffffff;
+	cursor: pointer;
+	text-align: left;
+	transition: border-color 160ms ease, background 160ms ease;
+
+	&:hover:not(:disabled) {
+		border-color: #e85d2f;
+		background: rgba(232, 93, 47, 0.04);
+	}
+	&:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+`
+
+const TypeChoiceLabel = styled.span`
+	font-size: 14px;
+	font-weight: 700;
+	color: #0f172a;
+`
+
+const TypeChoiceHint = styled.span`
+	font-size: 11.5px;
+	color: rgba(15, 23, 42, 0.55);
+	line-height: 1.3;
 `
 
 const CreateFooter = styled.div`

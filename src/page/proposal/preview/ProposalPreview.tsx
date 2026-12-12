@@ -10,6 +10,7 @@ import {
 	BusinessOutlined,
 	CalendarMonthRounded,
 	CancelOutlined,
+	CloseRounded,
 	ChatBubbleOutlineRounded,
 	CheckCircleOutlined,
 	CheckRounded,
@@ -367,10 +368,16 @@ const Body = ({ proposal, editMode }: { proposal: ProposalItem; editMode: boolea
 								</GhostButton>
 							) : null}
 							{editMode ? (
-								<ModePill $editing onClick={toggleEdit} type='button'>
-									<CheckRounded sx={{ fontSize: 16 }} />
-									<span>Done editing</span>
-								</ModePill>
+								<>
+									<ModePill onClick={toggleEdit} type='button'>
+										<CloseRounded sx={{ fontSize: 16 }} />
+										<span>Cancel</span>
+									</ModePill>
+									<ModePill $editing onClick={toggleEdit} type='button'>
+										<CheckRounded sx={{ fontSize: 16 }} />
+										<span>Save</span>
+									</ModePill>
+								</>
 							) : (
 								<ModePill onClick={toggleEdit} type='button'>
 									<EditOutlined sx={{ fontSize: 16 }} />
@@ -393,16 +400,16 @@ const Body = ({ proposal, editMode }: { proposal: ProposalItem; editMode: boolea
 
 						<BadgeStack>
 							<SelectHost>
-								<StatusBadge
-									$bg={statusTone.bg}
-									$fg={statusTone.fg}
+								<Pill
+									$bg='rgba(14, 165, 233, 0.14)'
+									$fg='#0369a1'
 									$border='transparent'
 									$editable={!readOnly}
 								>
-									<StatusIcon sx={{ fontSize: 16 }} />
+									<StatusIcon sx={{ fontSize: 14 }} />
 									{proposal.status}
-									{readOnly ? null : <KeyboardArrowDownRounded sx={{ fontSize: 14 }} />}
-								</StatusBadge>
+									{readOnly ? null : <KeyboardArrowDownRounded sx={{ fontSize: 13 }} />}
+								</Pill>
 								{readOnly ? null : (
 									<InvisibleSelect
 										value={proposal.status}
@@ -419,32 +426,14 @@ const Body = ({ proposal, editMode }: { proposal: ProposalItem; editMode: boolea
 								)}
 							</SelectHost>
 
-							<SelectHost>
-								<Pill
-									$bg={typeTone.bg}
-									$fg={typeTone.fg}
-									$border='transparent'
-									$editable={!readOnly}
-								>
-									<TypeIcon sx={{ fontSize: 14 }} />
-									{typeLabel(proposal.proposalType)}
-									{readOnly ? null : <KeyboardArrowDownRounded sx={{ fontSize: 13 }} />}
-								</Pill>
-								{readOnly ? null : (
-									<InvisibleSelect
-										value={proposal.proposalType}
-										disabled={isSaving}
-										onChange={(e) => handleType(e.target.value as ProposalType)}
-										aria-label='Type'
-									>
-										{PROPOSAL_TYPE_VALUES.map((t) => (
-											<option key={t} value={t}>
-												{typeLabel(t)}
-											</option>
-										))}
-									</InvisibleSelect>
-								)}
-							</SelectHost>
+							<Pill
+								$bg='rgba(14, 165, 233, 0.14)'
+								$fg='#0369a1'
+								$border='transparent'
+							>
+								<TypeIcon sx={{ fontSize: 14 }} />
+								{typeLabel(proposal.proposalType)}
+							</Pill>
 							<Tooltip
 								title={`Created at ${formatDateTimeSec(proposal.createdAt)}`}
 								placement='top'
@@ -459,7 +448,8 @@ const Body = ({ proposal, editMode }: { proposal: ProposalItem; editMode: boolea
 						</BadgeStack>
 					</Header>
 
-					{/* ── Info strip: connects + days since sent ── */}
+					{/* ── Info strip: connects + days since sent — Bid only ── */}
+					{isBid ? (
 					<InfoStrip>
 						<InfoBlock>
 							<InfoLabel>
@@ -538,6 +528,7 @@ const Body = ({ proposal, editMode }: { proposal: ProposalItem; editMode: boolea
 							</ConnectsBigRow>
 						</InfoBlock>
 					</InfoStrip>
+					) : null}
 
 					{proposal.sentAt || (isTerminal && proposal.closedAt) ? (
 						<ChipRow>
@@ -596,28 +587,30 @@ const Body = ({ proposal, editMode }: { proposal: ProposalItem; editMode: boolea
 								/>
 							</Section>
 
-							{/* Cover letter */}
-							<Section>
-								<SectionHead>
-									<SectionTitle>
-										<SendRounded sx={{ fontSize: 14 }} />
-										Cover letter
-									</SectionTitle>
-									<SectionRule />
-								</SectionHead>
-								<EditableTextarea
-									value={coverDraft}
-									placeholder={
-										readOnly
-											? 'No cover letter.'
-											: 'Cover letter sent with this proposal.'
-									}
-									onChange={(e) => setCoverDraft(e.target.value)}
-									onBlur={handleCoverBlur}
-									rows={5}
-									readOnly={readOnly}
-								/>
-							</Section>
+							{/* Cover letter — Bid only */}
+							{isBid ? (
+								<Section>
+									<SectionHead>
+										<SectionTitle>
+											<SendRounded sx={{ fontSize: 14 }} />
+											Cover letter
+										</SectionTitle>
+										<SectionRule />
+									</SectionHead>
+									<EditableTextarea
+										value={coverDraft}
+										placeholder={
+											readOnly
+												? 'No cover letter.'
+												: 'Cover letter sent with this proposal.'
+										}
+										onChange={(e) => setCoverDraft(e.target.value)}
+										onBlur={handleCoverBlur}
+										rows={5}
+										readOnly={readOnly}
+									/>
+								</Section>
+							) : null}
 
 							{/* Follow-ups */}
 							<Section>
@@ -806,6 +799,20 @@ const Body = ({ proposal, editMode }: { proposal: ProposalItem; editMode: boolea
 								)}
 							</LinkedCard>
 
+							{proposal.lead?.id ? (
+								<LinkedCard>
+									<LinkedHead>
+										<PersonOutlineRounded sx={{ fontSize: 16 }} />
+										Linked lead
+									</LinkedHead>
+									<LinkedTitle
+										type='button'
+										onClick={() => navigate(`/leads/view/${proposal.lead!.id}`)}
+									>
+										Open lead
+									</LinkedTitle>
+								</LinkedCard>
+							) : null}
 						</RightCol>
 					</MainGrid>
 				</Shell>

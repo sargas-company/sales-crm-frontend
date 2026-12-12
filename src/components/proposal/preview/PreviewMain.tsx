@@ -227,6 +227,42 @@ const PreviewMain = ({ proposal }: Props) => {
 						</GridItem>
 					)}
 
+					{proposal?.lead?.id && (
+						<GridItem xs={12}>
+							<InfoRow icon={<LinkOutlined style={{ fontSize: 18 }} />} label='Lead URL'>
+								<Box display='flex' align='center' space={1}>
+									<a
+										href={`${import.meta.env.VITE_APP_URL}/leads/view/${proposal.lead?.id}`}
+										target='_blank'
+										rel='noopener noreferrer'
+										style={{ wordBreak: 'break-all' }}
+									>
+										<Text varient='body2' skinColor>
+											{`${import.meta.env.VITE_APP_URL}/leads/view/${proposal.lead?.id}`}
+										</Text>
+									</a>
+									<Tooltip title='Copy URL'>
+										<span>
+											<IconButton
+												varient='text'
+												size={26}
+												fontSize={16}
+												contentOpacity={5}
+												onClick={() =>
+													copy(
+														`${import.meta.env.VITE_APP_URL}/leads/view/${proposal.lead?.id}`
+													)
+												}
+											>
+												<ContentCopy style={{ fontSize: 14 }} />
+											</IconButton>
+										</span>
+									</Tooltip>
+								</Box>
+							</InfoRow>
+						</GridItem>
+					)}
+
 				</GridInnerContainer>
 			</Box>
 
