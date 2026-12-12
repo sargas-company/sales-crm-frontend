@@ -320,13 +320,6 @@ const LeadView = () => {
 								<KvMono>{formatDate(lead.holdAt, 'short')}</KvMono>
 							</KV>
 						)}
-						{lead.proposal && (
-							<KV label='proposal'>
-								<KvLink as={Link} to={`/proposal/preview/${lead.proposal.id}`}>
-									{lead.proposal.title}
-								</KvLink>
-							</KV>
-						)}
 						<KV label='created'>
 							<KvMono>{createdStr}</KvMono>
 						</KV>

@@ -130,7 +130,7 @@ const CreateCallPage = () => {
 					id: l.id,
 					name: l.firstName
 						? `${l.firstName} ${l.lastName ?? ''}`.trim()
-						: (l.proposal?.title ?? l.id),
+						: (l.companyName ?? `Lead #${l.number}`),
 				}))
 			: clientType === 'client'
 				? crmClients.map((c) => ({

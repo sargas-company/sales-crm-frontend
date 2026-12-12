@@ -158,7 +158,7 @@ const ProposalList = () => {
 	const [createProposal, { isLoading: isCreating }] = useCreateProposalMutation()
 	const [createOpen, setCreateOpen] = useState(false)
 	const [createTitle, setCreateTitle] = useState('')
-	const [createType, setCreateType] = useState<ProposalType>('Bid')
+	const [createType, setCreateType] = useState<ProposalType>('Invite')
 	const [createJobUrl, setCreateJobUrl] = useState('')
 
 	useEffect(() => {
@@ -279,7 +279,7 @@ const ProposalList = () => {
 
 	const resetCreateDraft = () => {
 		setCreateTitle('')
-		setCreateType('Bid')
+		setCreateType('Invite')
 		setCreateJobUrl('')
 	}
 
@@ -480,31 +480,39 @@ const ProposalList = () => {
 								</IconAction>
 							</Tooltip>
 						</PermissionGate>
-						{canManageFollowup && (
-							<Tooltip
-								title={r.followupsEnabled ? 'Turn follow-ups off' : 'Turn follow-ups on'}
-							>
-								<IconAction
-									type='button'
-									onClick={() =>
-										setFollowupTarget({
-											id: r.id,
-											title: r.title,
-											nextOn: !r.followupsEnabled,
-										})
-									}
-									aria-label={
-										r.followupsEnabled ? 'Turn follow-ups off' : 'Turn follow-ups on'
-									}
-								>
-									{r.followupsEnabled ? (
-										<NotificationsActiveRounded />
-									) : (
-										<NotificationsOffOutlined />
-									)}
-								</IconAction>
-							</Tooltip>
-						)}
+						{canManageFollowup &&
+							(() => {
+								const lockedForBid =
+									r.proposalType === 'Bid' && r.status !== 'Replied'
+								const tooltip = lockedForBid
+									? 'Follow-ups become available once the Bid is Replied'
+									: r.followupsEnabled
+										? 'Turn follow-ups off'
+										: 'Turn follow-ups on'
+								return (
+									<Tooltip title={tooltip}>
+										<IconAction
+											type='button'
+											onClick={() => {
+												if (lockedForBid) return
+												setFollowupTarget({
+													id: r.id,
+													title: r.title,
+													nextOn: !r.followupsEnabled,
+												})
+											}}
+											disabled={lockedForBid}
+											aria-label={tooltip}
+										>
+											{r.followupsEnabled ? (
+												<NotificationsActiveRounded />
+											) : (
+												<NotificationsOffOutlined />
+											)}
+										</IconAction>
+									</Tooltip>
+								)
+							})()}
 						<PermissionGate permission='proposals:delete'>
 							<Tooltip title='Delete'>
 								<IconAction
@@ -772,7 +780,7 @@ const ProposalList = () => {
 									value={createType}
 									onChange={(e) => setCreateType(e.target.value as ProposalType)}
 								>
-									{PROPOSAL_TYPE_VALUES.map((t) => (
+									{PROPOSAL_TYPE_VALUES.filter((t) => t !== 'Bid').map((t) => (
 										<option key={t} value={t}>
 											{typeLabel(t)}
 										</option>

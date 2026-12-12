@@ -109,7 +109,6 @@ export interface ProposalItem {
 	user: ProposalUser
 	account: AccountItem | null
 	platform: PlatformItem | null
-	lead?: { id: string } | null
 	jobPostId: string | null
 	jobPost: ProposalJobPost | null
 	statusHistory: ProposalStatusHistoryEntry[]

@@ -12,11 +12,6 @@ export type ApiLeadTemperature = 'COLD' | 'WARM' | 'HOT'
 
 export type ApiClientType = 'individual' | 'company'
 
-export interface LeadProposal {
-	id: string
-	title: string
-}
-
 export interface LeadPlatformSummary {
 	id: string
 	title: string
@@ -27,8 +22,6 @@ export interface LeadPlatformSummary {
 export interface LeadItem {
 	id: string
 	number: number
-	proposalId: string | null
-	proposal: LeadProposal | null
 	firstName: string | null
 	lastName: string | null
 	companyName: string | null

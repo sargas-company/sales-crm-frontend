@@ -806,20 +806,6 @@ const Body = ({ proposal, editMode }: { proposal: ProposalItem; editMode: boolea
 								)}
 							</LinkedCard>
 
-							{proposal.lead?.id ? (
-								<LinkedCard>
-									<LinkedHead>
-										<PersonOutlineRounded sx={{ fontSize: 16 }} />
-										Linked lead
-									</LinkedHead>
-									<LinkedTitle
-										type='button'
-										onClick={() => navigate(`/leads/view/${proposal.lead!.id}`)}
-									>
-										Open lead
-									</LinkedTitle>
-								</LinkedCard>
-							) : null}
 						</RightCol>
 					</MainGrid>
 				</Shell>
