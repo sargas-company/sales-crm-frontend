@@ -340,7 +340,7 @@ const FinancialAnalyticsPage = () => {
 								</StatVal>
 							</Stat>
 							<Stat>
-								<StatLbl>Pipeline this month</StatLbl>
+								<StatLbl>Pipeline this month (incoming)</StatLbl>
 								<StatVal>
 									<CountMoney value={snapshot?.pipelineThisMonth ?? 0} />
 								</StatVal>
@@ -374,7 +374,10 @@ const FinancialAnalyticsPage = () => {
 										</>
 									)}
 								</DeltaRow>
-								<StatHint>Prev · {formatMoney(snapshot?.prevMonthReceived ?? 0)}</StatHint>
+								<StatHint>
+									Now · {formatMoney(snapshot?.thisMonthTotal ?? 0)} · Prev ·{' '}
+									{formatMoney(snapshot?.prevMonthTotal ?? 0)}
+								</StatHint>
 							</Stat>
 						</Snapshot>
 						</Reveal>

@@ -190,6 +190,9 @@ export interface AnalyticsSnapshot {
 	pipelineThisMonth: number
 	receivedYtd: number
 	prevMonthReceived: number
+	prevMonthPipeline: number
+	thisMonthTotal: number
+	prevMonthTotal: number
 	deltaMoM: number | null
 }
 
