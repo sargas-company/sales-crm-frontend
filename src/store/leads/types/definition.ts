@@ -132,5 +132,6 @@ export interface LeadListParams {
 	location?: string
 	createdFrom?: string
 	createdTo?: string
+	onlyUnlinked?: boolean
 }
 

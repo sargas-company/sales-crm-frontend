@@ -10,6 +10,9 @@ import {
 	SendRounded,
 } from '@mui/icons-material'
 
+import LeadPicker, {
+	type LeadPickerLead,
+} from '../../../components/proposal/LeadPicker'
 import { useToast } from '../../../context/toast/ToastContext'
 import { useCreateProposalMutation } from '../../../store/proposals/proposalsApi'
 import type { ProposalType } from '../../../store/proposals/types/definition'
@@ -39,6 +42,7 @@ const ProposalCreate = () => {
 	const [title, setTitle] = useState('')
 	const [proposalType, setProposalType] = useState<ProposalType>('Invite')
 	const [comment, setComment] = useState('')
+	const [lead, setLead] = useState<LeadPickerLead | null>(null)
 
 	const canSubmit = title.trim().length > 0 && !isLoading
 
@@ -49,6 +53,7 @@ const ProposalCreate = () => {
 				title: title.trim(),
 				proposalType,
 				comment: comment.trim() || undefined,
+				leadId: lead?.id,
 			}).unwrap()
 			navigate(`/proposal/preview/${created.id}`, { replace: true })
 		} catch {
@@ -131,6 +136,11 @@ const ProposalCreate = () => {
 						placeholder='Owner-only — what you want to remember about this one.'
 						rows={5}
 					/>
+				</Section>
+
+				<Section>
+					<SectionLabel>Linked lead (optional)</SectionLabel>
+					<LeadPicker value={lead} onChange={setLead} />
 				</Section>
 
 				<Section>

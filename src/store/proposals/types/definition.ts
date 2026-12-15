@@ -109,7 +109,13 @@ export interface ProposalItem {
 	user: ProposalUser
 	account: AccountItem | null
 	platform: PlatformItem | null
-	lead?: { id: string } | null
+	lead?: {
+		id: string
+		number: number
+		firstName: string | null
+		lastName: string | null
+		companyName: string | null
+	} | null
 	jobPostId: string | null
 	jobPost: ProposalJobPost | null
 	statusHistory: ProposalStatusHistoryEntry[]
@@ -148,6 +154,8 @@ export interface UpdateProposalPayload {
 	coverLetter?: string
 	vacancy?: string
 	comment?: string
+	/** UUID = link, null = unlink, undefined = untouched. */
+	leadId?: string | null
 }
 
 export interface CreateProposalPayload {
@@ -155,6 +163,7 @@ export interface CreateProposalPayload {
 	proposalType: ProposalType
 	jobUrl?: string
 	comment?: string
+	leadId?: string
 }
 
 export interface ProposalAnalyticsParams {

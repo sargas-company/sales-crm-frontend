@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import styled, { keyframes } from 'styled-components'
 import type { ElementType } from 'react'
 import {
 	AddRounded,
 	ArrowBackRounded,
+	ArrowOutwardRounded,
 	BlockOutlined,
 	BoltRounded,
 	BusinessOutlined,
@@ -38,6 +39,9 @@ import {
 import { Tooltip } from '@mui/material'
 
 import ConfirmModal from '../../../components/_shared/ConfirmModal'
+import LeadPicker, {
+	type LeadPickerLead,
+} from '../../../components/proposal/LeadPicker'
 import { useToast } from '../../../context/toast/ToastContext'
 import {
 	useCreateProposalFollowupMutation,
@@ -203,28 +207,63 @@ const Body = ({ proposal, editMode }: { proposal: ProposalItem; editMode: boolea
 	const [boostedConnectsDraft, setBoostedConnectsDraft] = useState(
 		String(proposal.boostedConnects)
 	)
+	const [leadDraft, setLeadDraft] = useState<LeadPickerLead | null>(
+		proposal.lead
+			? {
+					id: proposal.lead.id,
+					number: proposal.lead.number,
+					firstName: proposal.lead.firstName ?? null,
+					lastName: proposal.lead.lastName ?? null,
+					companyName: proposal.lead.companyName ?? null,
+				}
+			: null,
+	)
 	const [followupDate, setFollowupDate] = useState(toLocalDateTimeInput())
 	const [followupNote, setFollowupNote] = useState('')
 	const [editingFollowupId, setEditingFollowupId] = useState<string | null>(null)
 	const [editDate, setEditDate] = useState('')
 	const [editNote, setEditNote] = useState('')
 	const [followupToDelete, setFollowupToDelete] = useState<ProposalFollowup | null>(null)
+	const [pendingStatus, setPendingStatus] = useState<ProposalStatus | null>(null)
 
 	useEffect(() => {
 		setCommentDraft(proposal.comment ?? '')
 		setCoverDraft(proposal.coverLetter ?? '')
 		setConnectsDraft(String(proposal.connects))
 		setBoostedConnectsDraft(String(proposal.boostedConnects))
+		setLeadDraft(
+			proposal.lead
+				? {
+						id: proposal.lead.id,
+						number: proposal.lead.number,
+						firstName: proposal.lead.firstName ?? null,
+						lastName: proposal.lead.lastName ?? null,
+						companyName: proposal.lead.companyName ?? null,
+					}
+				: null,
+		)
 	}, [
 		proposal.id,
 		proposal.comment,
 		proposal.coverLetter,
 		proposal.connects,
 		proposal.boostedConnects,
+		proposal.lead,
 	])
 
 	const isBid = proposal.proposalType === 'Bid'
 	const isTerminal = TERMINAL_PROPOSAL_STATUSES.has(proposal.status)
+	/* Lead-link section visibility:
+	 *   - Invite / DirectMessage: always visible (they are created manually
+	 *     with an optional lead and may be linked later).
+	 *   - Bid: visible only after the client replied — pre-reply statuses
+	 *     (Draft / Sent / Viewed) hide it, so the link action appears only
+	 *     when a real counterparty exists. */
+	const canLinkLead =
+		!isBid ||
+		(proposal.status !== 'Draft' &&
+			proposal.status !== 'Sent' &&
+			proposal.status !== 'Viewed')
 	const statusTone = STATUS_TONE[proposal.status]
 	const typeTone = TYPE_TONE[proposal.proposalType]
 	const StatusIcon = STATUS_ICON[proposal.status]
@@ -246,8 +285,17 @@ const Body = ({ proposal, editMode }: { proposal: ProposalItem; editMode: boolea
 		}
 	}
 
-	const handleStatus = (next: ProposalStatus) =>
-		next !== proposal.status && persist({ status: next }, `Status → ${next}`)
+	const handleStatus = (next: ProposalStatus) => {
+		if (next === proposal.status) return
+		setPendingStatus(next)
+	}
+
+	const confirmStatusChange = () => {
+		if (!pendingStatus) return
+		const target = pendingStatus
+		setPendingStatus(null)
+		persist({ status: target }, `Status → ${target}`)
+	}
 
 	const handleType = (next: ProposalType) =>
 		next !== proposal.proposalType && persist({ proposalType: next }, `Type → ${typeLabel(next)}`)
@@ -255,6 +303,46 @@ const Body = ({ proposal, editMode }: { proposal: ProposalItem; editMode: boolea
 	const handleCommentBlur = () => {
 		if ((proposal.comment ?? '') === commentDraft) return
 		persist({ comment: commentDraft }, 'Notes saved')
+	}
+
+	/* Lead field is deferred — no network call on change, no toast.
+	 * The draft rides along until the owner clicks Save (handleSave)
+	 * or Cancel (handleCancel) in the top bar. */
+	const handleLeadChange = (lead: LeadPickerLead | null) => {
+		setLeadDraft(lead)
+	}
+
+	const originalLeadId = proposal.lead?.id ?? null
+	const leadDirty = (leadDraft?.id ?? null) !== originalLeadId
+
+	const handleSave = async () => {
+		if (leadDirty) {
+			try {
+				await updateProposal({
+					id: proposal.id,
+					body: { leadId: leadDraft?.id ?? null },
+				}).unwrap()
+			} catch {
+				showToast('Failed to save', 'error')
+				return
+			}
+		}
+		toggleEdit()
+	}
+
+	const handleCancel = () => {
+		setLeadDraft(
+			proposal.lead
+				? {
+						id: proposal.lead.id,
+						number: proposal.lead.number,
+						firstName: proposal.lead.firstName ?? null,
+						lastName: proposal.lead.lastName ?? null,
+						companyName: proposal.lead.companyName ?? null,
+					}
+				: null,
+		)
+		toggleEdit()
 	}
 
 	const handleCoverBlur = () => {
@@ -369,11 +457,16 @@ const Body = ({ proposal, editMode }: { proposal: ProposalItem; editMode: boolea
 							) : null}
 							{editMode ? (
 								<>
-									<ModePill onClick={toggleEdit} type='button'>
+									<ModePill onClick={handleCancel} type='button'>
 										<CloseRounded sx={{ fontSize: 16 }} />
 										<span>Cancel</span>
 									</ModePill>
-									<ModePill $editing onClick={toggleEdit} type='button'>
+									<ModePill
+										$editing
+										onClick={handleSave}
+										type='button'
+										disabled={isSaving}
+									>
 										<CheckRounded sx={{ fontSize: 16 }} />
 										<span>Save</span>
 									</ModePill>
@@ -586,6 +679,45 @@ const Body = ({ proposal, editMode }: { proposal: ProposalItem; editMode: boolea
 									readOnly={readOnly}
 								/>
 							</Section>
+
+							{/* Linked lead — Invite/DM always; Bid once reply-reached */}
+							{canLinkLead ? (
+								<Section>
+									<SectionHead>
+										<SectionTitle>
+											<PersonOutlineRounded sx={{ fontSize: 14 }} />
+											Linked lead
+										</SectionTitle>
+										<SectionRule />
+									</SectionHead>
+									{readOnly ? (
+										proposal.lead ? (
+											<LeadReadonlyRow
+												to={`/leads/view/${proposal.lead.id}`}
+												title='Open linked lead'
+											>
+												<span className='num'>#{proposal.lead.number}</span>
+												<span className='nm'>
+													{proposal.lead.companyName ||
+														`${proposal.lead.firstName ?? ''} ${
+															proposal.lead.lastName ?? ''
+														}`.trim() ||
+														`Lead #${proposal.lead.number}`}
+												</span>
+												<ArrowOutwardRounded className='arr' sx={{ fontSize: 15 }} />
+											</LeadReadonlyRow>
+										) : (
+											<LeadMuted>No lead linked yet.</LeadMuted>
+										)
+									) : (
+										<LeadPicker
+											value={leadDraft}
+											onChange={handleLeadChange}
+											disabled={isSaving}
+										/>
+									)}
+								</Section>
+							) : null}
 
 							{/* Cover letter — Bid only */}
 							{isBid ? (
@@ -829,6 +961,27 @@ const Body = ({ proposal, editMode }: { proposal: ProposalItem; editMode: boolea
 					confirmColor='error'
 					onClose={() => setFollowupToDelete(null)}
 					onConfirm={confirmDeleteFollowup}
+				/>
+			) : null}
+
+			{pendingStatus ? (
+				<ConfirmModal
+					icon={<TimelineRounded />}
+					iconTone='primary'
+					title='Change proposal status?'
+					description={
+						<>
+							Move status from <strong>{proposal.status}</strong> to{' '}
+							<strong>{pendingStatus}</strong>? A new entry will be added to
+							the status timeline.
+						</>
+					}
+					confirmLabel={`Change to ${pendingStatus}`}
+					confirmLoadingLabel='Changing…'
+					confirmColor='primary'
+					isLoading={isSaving}
+					onClose={() => setPendingStatus(null)}
+					onConfirm={confirmStatusChange}
 				/>
 			) : null}
 		</>
@@ -1713,6 +1866,64 @@ const Switch = styled.label<{ $disabled?: boolean }>`
 		transform: translateX(14px);
 		background: #fff;
 	}
+`
+
+const LeadReadonlyRow = styled(Link)`
+	display: inline-flex;
+	align-self: flex-start;
+	width: fit-content;
+	max-width: 100%;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 14px;
+	border-radius: 999px;
+	background: rgba(14, 165, 233, 0.12);
+	color: ${INK};
+	font-size: 13px;
+	font-weight: 600;
+	text-decoration: none;
+	cursor: pointer;
+	transition:
+		background 160ms ease,
+		transform 160ms ease,
+		box-shadow 160ms ease;
+
+	.num {
+		color: ${PRIMARY};
+		font-weight: 800;
+	}
+
+	.arr {
+		color: ${PRIMARY};
+		opacity: 0.55;
+		transition:
+			transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+			opacity 160ms ease;
+		margin-left: 2px;
+	}
+
+	&:hover .arr {
+		transform: translate(2px, -2px);
+		opacity: 1;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+		.arr {
+			transition: none;
+		}
+	}
+`
+
+const LeadMuted = styled.span`
+	display: inline-flex;
+	align-self: flex-start;
+	width: fit-content;
+	align-items: center;
+	padding: 4px 2px;
+	color: ${INK_45};
+	font-size: 13px;
+	font-style: italic;
 `
 
 const EditableTextarea = styled.textarea`
