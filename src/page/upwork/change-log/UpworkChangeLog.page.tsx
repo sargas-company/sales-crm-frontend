@@ -29,7 +29,7 @@ import {
 	SearchPill,
 } from '../../../components/_shared/filters/freshPaperFilters'
 import { PrimarySolidButton } from '../../../components/_shared/formShell.styled'
-import { Clip, DateTimeCell, SectionPill } from '../_shared/cells'
+import { Clip, JournalDateTimeCell, SectionPill } from '../_shared/cells'
 import { ProfileLink } from '../_shared/ProfileLink'
 import DatePickerPill from '../../finance-weekly/DatePickerPill'
 import { T } from '../../../components/sales-analytics/_shared/tokens'
@@ -116,8 +116,10 @@ const UpworkChangeLogPage = () => {
 			key: 'date',
 			label: 'Date',
 			sortable: true,
-			sortValue: (r) => new Date(r.createdAt),
-			render: (r) => <DateTimeCell iso={r.createdAt} />,
+			sortValue: (r) => r.date,
+			render: (r) => (
+				<JournalDateTimeCell dateIso={r.date} createdAtIso={r.createdAt} />
+			),
 			skeleton: () => <TableSkeleton $w='140px' $h='13px' />,
 		},
 		{

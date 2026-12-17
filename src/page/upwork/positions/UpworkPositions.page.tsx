@@ -34,7 +34,7 @@ import {
 } from '../../../components/_shared/filters/freshPaperFilters'
 import { PrimarySolidButton } from '../../../components/_shared/formShell.styled'
 
-import { DateTimeCell } from '../_shared/cells'
+import { JournalDateTimeCell } from '../_shared/cells'
 import { ProfileLink } from '../_shared/ProfileLink'
 
 import {
@@ -222,8 +222,10 @@ const UpworkPositionsPage = () => {
 			label: 'Date',
 			sortable: true,
 			sortValue: (r) => r.date,
-			render: (r) => <DateTimeCell iso={r.date} />,
-			skeleton: () => <TableSkeleton $w='110px' $h='13px' />,
+			render: (r) => (
+				<JournalDateTimeCell dateIso={r.date} createdAtIso={r.createdAt} />
+			),
+			skeleton: () => <TableSkeleton $w='140px' $h='13px' />,
 		},
 		{
 			key: 'developer',

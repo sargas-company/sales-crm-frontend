@@ -69,6 +69,36 @@ export const DateOnlyCell = ({ iso }: { iso: string }) => {
 	)
 }
 
+/* ─── Journal date + real-log-time cell ──────────────────────────
+ * For change-log and positions: `date` is the owner-picked journal
+ * label (UTC-midnight, freely backdatable), `createdAt` is the real
+ * logging moment. The date part is read from `date` (timezone-safe
+ * via string slice, so a backdated Monday stays Monday), the time
+ * part is the local HH:MM of `createdAt` — so a Wed 22:33 entry
+ * labeled Monday reads "Monday · 22:33": the day it belongs to, the
+ * clock when it actually went in. */
+export const JournalDateTimeCell = ({
+	dateIso,
+	createdAtIso,
+}: {
+	dateIso: string
+	createdAtIso: string
+}) => {
+	const ymd = typeof dateIso === 'string' ? dateIso.slice(0, 10) : ''
+	const [y, m, d] = ymd.split('-')
+	const dateDisplay = y && m && d ? `${d}/${m}/${y}` : ''
+	const timeStr = new Date(createdAtIso).toLocaleTimeString('en-GB', {
+		hour: '2-digit',
+		minute: '2-digit',
+	})
+	return (
+		<DateTimeWrap title={`${dateDisplay} · ${timeStr}`}>
+			<DatePart>{dateDisplay}</DatePart>
+			<TimePart>{timeStr}</TimePart>
+		</DateTimeWrap>
+	)
+}
+
 const DateTimeWrap = styled.span`
 	display: inline-flex;
 	align-items: baseline;
