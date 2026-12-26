@@ -45,6 +45,18 @@ export interface FinanceGridProject {
 	clientName: string | null
 }
 
+/** A project that is not on the month's grid. `saved*` describe the
+ *  payments it kept from before it was removed from this month. */
+export interface FinanceAvailableProject extends FinanceGridProject {
+	savedCount: number
+	savedTotal: string
+}
+
+export interface MonthProjectPayload {
+	monthId: string
+	projectId: string
+}
+
 export interface FinanceKpiByStatus {
 	received: { count: number; total: string }
 	in_transit: { count: number; total: string }
@@ -88,6 +100,7 @@ export interface FinanceMonthOverview {
 	}
 	weeks: FiscalWeek[]
 	projects: FinanceGridProject[]
+	availableProjects: FinanceAvailableProject[]
 	grid: Record<string, Record<string, FinanceGridEntry | null>>
 	kpi: FinanceKpi
 	predictions: FinancePredictions
@@ -385,6 +398,23 @@ export const financeWeeklyApi = baseApi.injectEndpoints({
 			providesTags: ['FinanceWeeklyEntry'],
 		}),
 
+		addProjectToMonth: builder.mutation<{ ok: true }, MonthProjectPayload>({
+			query: ({ monthId, projectId }) => ({
+				url: `/finances/months/${monthId}/projects`,
+				method: 'POST',
+				body: { projectId },
+			}),
+			invalidatesTags: ['FinanceWeeklyEntry', 'FinanceWeeklyMonth'],
+		}),
+
+		removeProjectFromMonth: builder.mutation<{ ok: true }, MonthProjectPayload>({
+			query: ({ monthId, projectId }) => ({
+				url: `/finances/months/${monthId}/projects/${projectId}`,
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['FinanceWeeklyEntry', 'FinanceWeeklyMonth'],
+		}),
+
 		upsertWeeklyEntry: builder.mutation<FinanceGridEntry, UpsertEntryPayload>({
 			query: (body) => ({
 				url: '/finances/weekly-entries/upsert',
@@ -444,6 +474,8 @@ export const {
 	useGetPaymentsRegistryQuery,
 	useGetFinanceProjectsSummaryQuery,
 	useGetFinanceAnalyticsQuery,
+	useAddProjectToMonthMutation,
+	useRemoveProjectFromMonthMutation,
 	useUpsertWeeklyEntryMutation,
 	useDeleteWeeklyEntryMutation,
 	useGetProjectPaymentRulesQuery,

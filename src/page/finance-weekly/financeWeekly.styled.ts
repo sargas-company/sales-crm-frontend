@@ -1535,24 +1535,23 @@ export const GridChart = styled.div`
 	width: max-content;
 `
 
-export const RowBody = styled.div<{ $leaving?: boolean }>`
+export const RowBody = styled.div<{ $entering?: boolean; $leaving?: boolean }>`
 	display: contents;
 
 	& > * {
 		box-sizing: border-box !important;
 		overflow: hidden !important;
 		min-height: 0 !important;
-		animation: ${(p) =>
-			p.$leaving
-				? css`
-						${rowExitAnim} 520ms cubic-bezier(0.4, 0, 0.6, 1) both
-					`
-				: css`
-						${rowEnterAnim} 480ms cubic-bezier(0.22, 1, 0.36, 1) both
-					`} !important;
+		${(p) =>
+			p.$entering &&
+			!p.$leaving &&
+			css`
+				animation: ${rowEnterAnim} 480ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+			`}
 		${(p) =>
 			p.$leaving &&
 			css`
+				animation: ${rowExitAnim} 520ms cubic-bezier(0.4, 0, 0.6, 1) both !important;
 				pointer-events: none;
 			`}
 	}
@@ -1735,50 +1734,42 @@ export const AddProjectAnchor = styled.div`
 	display: inline-flex;
 `
 
-export const AddProjectBtn = styled.button<{ $open?: boolean; $muted?: boolean }>`
+export const AddProjectBtn = styled.button<{ $open?: boolean }>`
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
 	padding: 6px 14px 6px 12px;
 	border-radius: 999px;
-	border: 1.5px solid ${(p) => (p.$muted ? 'rgba(15, 23, 42, 0.12)' : T.primary)};
-	background: ${(p) => (p.$muted ? 'rgba(15, 23, 42, 0.08)' : T.primary)};
-	color: ${(p) => (p.$muted ? T.textMuted : '#ffffff')};
+	border: 1.5px solid ${T.primary};
+	background: ${T.primary};
+	color: #ffffff;
 	font: inherit;
 	font-size: 12px;
 	font-weight: 700;
 	letter-spacing: 0.2px;
-	cursor: ${(p) => (p.$muted ? 'not-allowed' : 'pointer')};
-	box-shadow: ${(p) => (p.$muted ? 'none' : '0 4px 12px -4px rgba(3, 105, 161, 0.35)')};
+	cursor: pointer;
+	box-shadow: 0 4px 12px -4px rgba(3, 105, 161, 0.35);
 	transition:
 		background 160ms ease,
 		border-color 160ms ease,
 		box-shadow 200ms ease,
 		transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
-	${(p) =>
-		!p.$muted &&
-		css`
-			&:hover {
-				transform: translateY(-1px);
-			}
-		`}
+	&:hover {
+		transform: translateY(-1px);
+	}
 
 	svg {
 		font-size: 16px;
 		transition: transform 480ms cubic-bezier(0.22, 1.4, 0.36, 1);
 		transform-origin: center;
 	}
-	${(p) =>
-		!p.$muted &&
-		css`
-			&:hover svg {
-				transform: rotate(180deg) scale(1.15);
-			}
-			&:active svg {
-				transform: rotate(180deg) scale(1);
-				transition-duration: 120ms;
-			}
-		`}
+	&:hover svg {
+		transform: rotate(180deg) scale(1.15);
+	}
+	&:active svg {
+		transform: rotate(180deg) scale(1);
+		transition-duration: 120ms;
+	}
 	${(p) =>
 		p.$open &&
 		css`
@@ -1799,73 +1790,151 @@ export const AddProjectBtn = styled.button<{ $open?: boolean; $muted?: boolean }
 	}
 `
 
-export const AddProjectMenu = styled.div`
-	position: absolute;
-	top: calc(100% + 6px);
-	right: 0;
-	z-index: 20;
-	min-width: 240px;
-	max-height: 320px;
-	overflow-y: auto;
+export const ADD_MENU_EXIT_MS = 200
+
+const addMenuIn = keyframes`
+	from { opacity: 0; transform: translateY(var(--from-y)) scale(0.94); }
+	to   { opacity: 1; transform: translateY(0) scale(1); }
+`
+
+const addMenuOut = keyframes`
+	from { opacity: 1; transform: translateY(0) scale(1); }
+	to   { opacity: 0; transform: translateY(var(--from-y)) scale(0.96); }
+`
+
+/* Follows the button without lag; only the change of side is animated. */
+export const AddProjectDock = styled.div<{ $glide: boolean }>`
+	position: fixed;
+	z-index: 1000;
+	max-width: calc(100vw - 24px);
+	transition: ${(p) => (p.$glide ? 'transform 420ms cubic-bezier(0.4, 0, 0.2, 1)' : 'none')};
+
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+	}
+`
+
+export const AddProjectMenu = styled.div<{ $closing: boolean; $above: boolean }>`
+	--from-y: ${(p) => (p.$above ? '10px' : '-10px')};
+	box-sizing: border-box;
+	overflow: hidden;
+	transition: height 260ms cubic-bezier(0.22, 1, 0.36, 1);
 	background: #ffffff;
 	border: 1px solid ${T.divider};
-	border-radius: 12px;
+	border-radius: 16px;
 	box-shadow:
 		0 20px 40px -20px rgba(15, 23, 42, 0.25),
 		0 4px 10px rgba(15, 23, 42, 0.06);
-	padding: 6px;
-	animation: ${keyframes`
-		from { opacity: 0; transform: translateY(-6px) scale(0.98); }
-		to   { opacity: 1; transform: translateY(0) scale(1); }
-	`} 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	transform-origin: ${(p) => (p.$above ? 'bottom right' : 'top right')};
+	will-change: transform, opacity;
+	${(p) =>
+		p.$closing
+			? css`
+					animation: ${addMenuOut} ${ADD_MENU_EXIT_MS}ms cubic-bezier(0.4, 0, 0.6, 1) both;
+					pointer-events: none;
+				`
+			: css`
+					animation: ${addMenuIn} 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+				`}
 
+	.content {
+		display: flex;
+		flex-direction: column;
+	}
+	.search {
+		flex-shrink: 0;
+		padding: 12px 14px 8px;
+	}
+	.search > div {
+		display: flex;
+	}
+	.search input {
+		width: 100%;
+	}
+	.list {
+		min-height: 0;
+		overflow-y: auto;
+		padding: 4px 0 8px;
+	}
 	.empty {
-		padding: 14px 16px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+		padding: 24px 24px 32px;
 		font-size: 12.5px;
 		color: ${T.textSecondary};
 		text-align: center;
+	}
+	.empty strong {
+		font-family: 'Bricolage Grotesque', 'Inter', system-ui, sans-serif;
+		font-size: 16px;
+		letter-spacing: -0.3px;
+		color: ${T.textStrong};
+	}
+	.empty-icon {
+		display: grid;
+		place-items: center;
+		width: 56px;
+		height: 56px;
+		margin-bottom: 8px;
+		border-radius: 50%;
+		background: #f1f5f9;
+		color: #94a3b8;
+	}
+	.empty-icon svg {
+		font-size: 28px;
 	}
 	.row {
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 8px 10px;
-		border-radius: 8px;
+		padding: 10px 18px;
 		border: 0;
 		background: transparent;
 		color: ${T.textStrong};
 		font: inherit;
 		font-size: 13px;
-		font-weight: 500;
+		font-weight: 600;
 		cursor: pointer;
 		text-align: left;
 		width: 100%;
 		transition: background 140ms ease;
 	}
-	.row:hover {
-		background: ${T.primaryTint};
-		color: ${T.primary};
+	.row:hover:not(:disabled) {
+		background: #f8fafc;
+	}
+	.row:disabled {
+		opacity: 0.45;
+		cursor: default;
 	}
 	.row svg {
 		font-size: 16px;
 		color: ${T.textMuted};
 		flex-shrink: 0;
 	}
-	.row:hover svg {
+	.row:hover:not(:disabled) svg {
 		color: ${T.primary};
 	}
-	.archived-tag {
-		display: inline-flex;
-		align-items: center;
-		margin-left: 8px;
-		padding: 1px 7px;
+	.archived-tag,
+	.saved-tag {
+		flex-shrink: 0;
+		padding: 2px 8px;
 		border-radius: 999px;
-		background: rgba(100, 116, 139, 0.12);
-		color: ${T.textSecondary};
 		font-size: 10px;
 		font-weight: 700;
 		letter-spacing: 0.4px;
+	}
+	.archived-tag {
+		background: rgba(100, 116, 139, 0.12);
+		color: ${T.textSecondary};
 		text-transform: uppercase;
+	}
+	.saved-tag {
+		background: rgba(34, 197, 94, 0.14);
+		color: #15803d;
+		font-size: 11px;
+		font-variant-numeric: tabular-nums;
 	}
 	.row .name {
 		flex: 1;
@@ -1878,6 +1947,11 @@ export const AddProjectMenu = styled.div`
 		font-size: 11px;
 		color: ${T.textSecondary};
 		font-weight: 400;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+		transition: none;
 	}
 `
 
@@ -2005,6 +2079,7 @@ export const GridBodyFill = styled.button<{
 	$fg: string
 	$accent: string
 	$selected?: boolean
+	$entering?: boolean
 }>`
 	position: relative;
 	overflow: hidden;
@@ -2035,7 +2110,11 @@ export const GridBodyFill = styled.button<{
 		box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
 		transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
 		filter 220ms ease;
-	animation: ${cellFillIn} 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	${(p) =>
+		p.$entering &&
+		css`
+			animation: ${cellFillIn} 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+		`}
 
 	@media (prefers-reduced-motion: reduce) {
 		animation: none;

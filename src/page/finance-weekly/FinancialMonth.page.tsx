@@ -1,23 +1,26 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { ComponentProps, ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
 	PaymentOutlined,
 	ArrowBackRounded,
 	ArrowForwardRounded,
 	VisibilityOffOutlined,
-	AddRounded,
 	CalculateOutlined,
 	CheckRounded,
 	CloseRounded,
 	DoneAllRounded,
 } from '@mui/icons-material'
 
+import ConfirmModal from '../../components/_shared/ConfirmModal'
 import { ListPageShell } from '../../components/_shared/ListPageShell'
+import { useToast } from '../../context/toast/ToastContext'
 import {
 	FinanceGridEntry,
+	FinanceGridProject,
 	PaymentStatus,
 	useGetCurrentFiscalMonthQuery,
 	useGetMonthOverviewQuery,
+	useRemoveProjectFromMonthMutation,
 } from '../../store/finance-weekly/financeWeeklyApi'
 
 import {
@@ -43,9 +46,6 @@ import {
 	HeroLegendItem,
 	HeroLegendLabel,
 	HeroLegendValue,
-	AddProjectAnchor,
-	AddProjectBtn,
-	AddProjectMenu,
 	RowBody,
 	MonthPeekBar,
 	MonthPeekBtn,
@@ -73,7 +73,9 @@ import {
 	HeadRightCluster,
 } from './financeWeekly.styled'
 import { STATUS_META } from './statusMeta'
+import AddProjectPicker from './AddProjectPicker'
 import CellEditor from './CellEditor'
+import EmptyMonth from './EmptyMonth'
 
 const STATUS_ORDER: PaymentStatus[] = [
 	'received',
@@ -110,19 +112,19 @@ function formatShortDate(iso: string): string {
 	})
 }
 
-function useCountUp(target: number, duration = 700): number {
-	const [display, setDisplay] = useState<number>(0)
+function useCountUp(target: number, duration = 700, initial = 0): number {
+	const [display, setDisplay] = useState<number>(initial)
 	const rafRef = useRef<number | null>(null)
 	const startRef = useRef<number | null>(null)
 	const fromRef = useRef<number>(0)
-	const displayRef = useRef<number>(0)
+	const displayRef = useRef<number>(initial)
 
 	useEffect(() => {
 		displayRef.current = display
 	}, [display])
 
 	useEffect(() => {
-		if (typeof window === 'undefined') return
+		if (displayRef.current === target) return
 		const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 		if (reduce) {
 			setDisplay(target)
@@ -150,8 +152,16 @@ function useCountUp(target: number, duration = 700): number {
 	return display
 }
 
-const CountMoney = ({ value, duration }: { value: number; duration?: number }) => {
-	const v = useCountUp(value, duration ?? 700)
+const CountMoney = ({
+	value,
+	duration,
+	initial,
+}: {
+	value: number
+	duration?: number
+	initial?: number
+}) => {
+	const v = useCountUp(value, duration, initial)
 	return (
 		<>
 			{v.toLocaleString('en-US', {
@@ -164,6 +174,9 @@ const CountMoney = ({ value, duration }: { value: number; duration?: number }) =
 	)
 }
 
+/* Grid amounts start at their value and only count when it changes: a
+ * full month holds dozens of them, and running every counter on load
+ * stalled the table. */
 const CountMoneyOptional = ({
 	value,
 	duration,
@@ -176,7 +189,7 @@ const CountMoneyOptional = ({
 	if (value === null || value === undefined || value === '') return <>{fallback}</>
 	const num = typeof value === 'number' ? value : Number(value)
 	if (Number.isNaN(num)) return <>{fallback}</>
-	return <CountMoney value={num} duration={duration} />
+	return <CountMoney value={num} duration={duration} initial={num} />
 }
 
 interface EditorState {
@@ -186,6 +199,73 @@ interface EditorState {
 	projectId: string
 	projectName: string
 	entry: FinanceGridEntry | null
+}
+
+interface GridRow {
+	project: FinanceGridProject
+	cells: Record<string, FinanceGridEntry | null>
+}
+
+interface RemovedRow extends GridRow {
+	monthId: string
+	monthLabel: string
+	index: number
+}
+
+const ROW_EXIT_MS = 520
+
+function sumCells(cells: GridRow['cells']): number {
+	return Object.values(cells).reduce(
+		(sum, e) => (e?.amount && e.status !== 'no_work' ? sum + Number(e.amount) : sum),
+		0
+	)
+}
+
+const RemoveDescription = ({ row }: { row: RemovedRow }) => {
+	const count = Object.values(row.cells).filter((e) => e && e.status !== 'no_work').length
+	const total = sumCells(row.cells)
+	if (count === 0) {
+		return (
+			<>
+				<strong>{row.project.name}</strong> will leave the {row.monthLabel} grid. You can add it
+				back anytime.
+			</>
+		)
+	}
+	return (
+		<>
+			<strong>{row.project.name}</strong> and its {count} {count === 1 ? 'payment' : 'payments'}
+			{total > 0 ? ` (${formatMoney(total)})` : ''} will leave the {row.monthLabel} grid, totals
+			and analytics. Nothing is deleted: add the project back anytime and the payments return.
+		</>
+	)
+}
+
+/* `animate` is latched on mount: rows and cells that were there when the
+ * month opened stay still, ones that appear later play their entrance. */
+const Row = ({
+	animate,
+	leaving,
+	children,
+}: {
+	animate: boolean
+	leaving: boolean
+	children: ReactNode
+}) => {
+	const [entering] = useState(animate)
+	return (
+		<RowBody $entering={entering} $leaving={leaving}>
+			{children}
+		</RowBody>
+	)
+}
+
+const FilledCell = ({
+	animate,
+	...props
+}: { animate: boolean } & ComponentProps<typeof GridBodyFill>) => {
+	const [entering] = useState(animate)
+	return <GridBodyFill {...props} $entering={entering} />
 }
 
 const FinancialMonthPage = () => {
@@ -202,9 +282,11 @@ const FinancialMonthPage = () => {
 	})
 	const [editor, setEditor] = useState<EditorState | null>(null)
 	const [navDir, setNavDir] = useState<'prev' | 'next' | null>(null)
-	const [hiddenProjectIds, setHiddenProjectIds] = useState<Set<string>>(new Set())
-	const [leavingIds, setLeavingIds] = useState<Set<string>>(new Set())
-	const leavingTimersRef = useRef<Record<string, number>>({})
+	const [removing, setRemoving] = useState<RemovedRow | null>(null)
+	const [leaving, setLeaving] = useState<(RemovedRow & { gone: boolean }) | null>(null)
+	const leavingTimerRef = useRef<number | null>(null)
+	const [removeProject, { isLoading: isRemoving }] = useRemoveProjectFromMonthMutation()
+	const { showToast } = useToast()
 	const [calcMode, setCalcModeState] = useState(false)
 	const [selectedAmounts, setSelectedAmounts] = useState<Record<string, number>>({})
 
@@ -301,80 +383,69 @@ const FinancialMonthPage = () => {
 
 	useEffect(() => {
 		return () => {
-			Object.values(leavingTimersRef.current).forEach((t) => window.clearTimeout(t))
+			if (leavingTimerRef.current) window.clearTimeout(leavingTimerRef.current)
 		}
 	}, [])
-	const [addOpen, setAddOpen] = useState(false)
-	const addAnchorRef = useRef<HTMLDivElement>(null)
 
-	useEffect(() => {
-		if (!addOpen) return
-		const onDoc = (e: MouseEvent) => {
-			if (!addAnchorRef.current) return
-			if (!addAnchorRef.current.contains(e.target as Node)) setAddOpen(false)
-		}
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === 'Escape') setAddOpen(false)
-		}
-		setTimeout(() => document.addEventListener('mousedown', onDoc), 0)
-		document.addEventListener('keydown', onKey)
-		return () => {
-			document.removeEventListener('mousedown', onDoc)
-			document.removeEventListener('keydown', onKey)
-		}
-	}, [addOpen])
-
-	const hiddenStorageKey = effectiveId ? `fw:hidden:${effectiveId}` : null
-
-	useEffect(() => {
-		if (!hiddenStorageKey) return
-		try {
-			const raw = window.localStorage.getItem(hiddenStorageKey)
-			if (!raw) {
-				setHiddenProjectIds(new Set())
-				return
-			}
-			const parsed = JSON.parse(raw)
-			setHiddenProjectIds(
-				new Set(Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [])
-			)
-		} catch {
-			setHiddenProjectIds(new Set())
-		}
-	}, [hiddenStorageKey])
-
-	const persistHidden = (next: Set<string>) => {
-		setHiddenProjectIds(next)
-		if (!hiddenStorageKey) return
-		try {
-			window.localStorage.setItem(hiddenStorageKey, JSON.stringify([...next]))
-		} catch {
-			/* ignore quota errors */
-		}
-	}
-
-	const hideProject = (id: string) => {
-		if (leavingIds.has(id) || hiddenProjectIds.has(id)) return
-		setLeavingIds((prev) => new Set(prev).add(id))
-		const timer = window.setTimeout(() => {
-			const next = new Set(hiddenProjectIds)
-			next.add(id)
-			persistHidden(next)
-			setLeavingIds((prev) => {
-				const n = new Set(prev)
-				n.delete(id)
-				return n
+	/* The refetch after a removal can land before or after the row's exit
+	 * animation, so the row is drawn from a snapshot until the animation
+	 * ends and then kept out until the fresh month arrives. */
+	const rows = useMemo(() => {
+		if (!data) return []
+		const list: Array<GridRow & { leaving: boolean }> = data.projects.map((project) => ({
+			project,
+			cells: data.grid[project.id] ?? {},
+			leaving: false,
+		}))
+		if (!leaving || leaving.monthId !== data.month.id) return list
+		const rest = list.filter((r) => r.project.id !== leaving.project.id)
+		if (!leaving.gone) {
+			rest.splice(leaving.index, 0, {
+				project: leaving.project,
+				cells: leaving.cells,
+				leaving: true,
 			})
-			delete leavingTimersRef.current[id]
-		}, 520)
-		leavingTimersRef.current[id] = timer
+		}
+		return rest
+	}, [data, leaving])
+
+	useEffect(() => {
+		if (!leaving?.gone || !data) return
+		const stillListed =
+			data.month.id === leaving.monthId && data.projects.some((p) => p.id === leaving.project.id)
+		if (!stillListed) setLeaving(null)
+	}, [data, leaving])
+
+	const handleRemove = async () => {
+		if (!removing) return
+		try {
+			await removeProject({
+				monthId: removing.monthId,
+				projectId: removing.project.id,
+			}).unwrap()
+		} catch {
+			showToast(`Failed to remove ${removing.project.name}. Please try again.`, 'error')
+			return
+		}
+		const removedEntryIds = new Set(Object.values(removing.cells).map((e) => e?.id))
+		persistSelection(
+			Object.fromEntries(
+				Object.entries(selectedAmounts).filter(([entryId]) => !removedEntryIds.has(entryId))
+			)
+		)
+		setLeaving({ ...removing, gone: false })
+		setRemoving(null)
+		if (leavingTimerRef.current) window.clearTimeout(leavingTimerRef.current)
+		leavingTimerRef.current = window.setTimeout(
+			() => setLeaving((prev) => prev && { ...prev, gone: true }),
+			ROW_EXIT_MS
+		)
 	}
 
-	const showProject = (id: string) => {
-		const next = new Set(hiddenProjectIds)
-		next.delete(id)
-		persistHidden(next)
-	}
+	const [openedMonthId, setOpenedMonthId] = useState<string | null>(null)
+	useEffect(() => {
+		setOpenedMonthId(data?.month.id ?? null)
+	}, [data?.month.id])
 
 	const columnTotals = useMemo(() => {
 		if (!data) return {}
@@ -601,60 +672,13 @@ const FinancialMonthPage = () => {
 									<span className='count-badge'>{selectionCount}</span>
 								)}
 							</CalcToggleBtn>
-							<AddProjectAnchor ref={addAnchorRef}>
-								<AddProjectBtn
-									type='button'
-									$open={addOpen}
-									$muted={hiddenProjectIds.size === 0}
-									onClick={() => {
-										if (hiddenProjectIds.size === 0) return
-										setAddOpen((v) => !v)
-									}}
-									title={
-										hiddenProjectIds.size === 0
-											? 'All projects visible'
-											: 'Add a project back to this month'
-									}
-								>
-									<AddRounded />
-									Add project
-									{hiddenProjectIds.size > 0 ? ` (${hiddenProjectIds.size})` : ''}
-								</AddProjectBtn>
-								{addOpen && (
-									<AddProjectMenu>
-										{(() => {
-											const hidden = data.projects.filter((p) =>
-												hiddenProjectIds.has(p.id)
-											)
-											if (hidden.length === 0) {
-												return <div className='empty'>All projects are visible</div>
-											}
-											return hidden.map((p) => (
-												<button
-													key={p.id}
-													type='button'
-													className='row'
-													onClick={() => {
-														showProject(p.id)
-														if (hiddenProjectIds.size <= 1) setAddOpen(false)
-													}}
-												>
-													<AddRounded />
-													<span className='name'>
-														{p.name}
-														{p.clientName && (
-															<span className='client'> · {p.clientName}</span>
-														)}
-														{p.status === 'archived' && (
-															<span className='archived-tag'>archived</span>
-														)}
-													</span>
-												</button>
-											))
-										})()}
-									</AddProjectMenu>
-								)}
-							</AddProjectAnchor>
+							<AddProjectPicker
+								key={data.month.id}
+								monthId={data.month.id}
+								monthLabel={data.month.label}
+								projects={data.availableProjects}
+								formatMoney={formatMoney}
+							/>
 						</HeadRightCluster>
 					</GridCardHead>
 					{(() => {
@@ -666,11 +690,17 @@ const FinancialMonthPage = () => {
 							return today >= s && today <= e
 						})?.id
 						const grandTotal = data.weeks.reduce((s, w) => s + (columnTotals[w.id] ?? 0), 0)
+						const animate = openedMonthId === data.month.id
 						const gridTemplate = `minmax(240px, 260px) repeat(${data.weeks.length}, minmax(128px, 1fr)) minmax(120px, 140px)`
 
 						return (
-							<GridScroller>
-								<GridChart style={{ gridTemplateColumns: gridTemplate }}>
+							<GridScroller
+								style={rows.length ? undefined : { containerType: 'inline-size' }}
+							>
+								<GridChart
+									key={data.month.id}
+									style={{ gridTemplateColumns: gridTemplate }}
+								>
 									<GridHeaderCorner>Project</GridHeaderCorner>
 									{data.weeks.map((w) => (
 										<GridHeaderWeek key={w.id} $current={w.id === currentWeekId}>
@@ -680,149 +710,155 @@ const FinancialMonthPage = () => {
 									))}
 									<GridHeaderTotal>Month total</GridHeaderTotal>
 
-									{data.projects
-										.filter((p) => !hiddenProjectIds.has(p.id) || leavingIds.has(p.id))
-										.map((p) => {
-											const rowSum = data.weeks.reduce((s, w) => {
-												const e = data.grid[p.id]?.[w.id]
-												if (!e || !e.amount || e.status === 'no_work') return s
-												return s + Number(e.amount)
-											}, 0)
-											const isLeaving = leavingIds.has(p.id)
-											return (
-												<RowBody key={p.id} $leaving={isLeaving}>
-													<GridProjectCell>
-														<div className='body'>
-															<span className='name'>{p.name}</span>
-															{p.clientName && (
-																<span className='client'>{p.clientName}</span>
-															)}
-														</div>
-														<button
-															type='button'
-															className='hide-btn'
-															onClick={() => hideProject(p.id)}
-															aria-label={`Hide ${p.name} for this month`}
-															title='Hide from this month'
-														>
-															<VisibilityOffOutlined />
-														</button>
-													</GridProjectCell>
-													{data.weeks.map((w) => {
-														const entry = data.grid[p.id]?.[w.id] ?? null
-														const meta = entry ? STATUS_META[entry.status] : null
-														const hasMoney =
-															!!entry &&
-															!NO_AMOUNT_STATUSES.has(entry.status) &&
-															entry.amount != null &&
-															Number(entry.amount) > 0
-														const isSelected = !!(
-															entry && selectedAmounts[entry.id] !== undefined
-														)
-														return (
-															<GridBodyCell key={w.id} $empty={!entry}>
-																{entry && meta ? (
-																	<GridBodyFill
-																		$bg={meta.bg}
-																		$fg={meta.fg}
-																		$accent={meta.color}
-																		$selected={isSelected}
-																		data-cell-editor-anchor
-																		disabled={calcMode && !hasMoney}
-																		style={
-																			calcMode && !hasMoney
-																				? {
-																						cursor: 'not-allowed',
-																						opacity: 0.55,
-																					}
-																				: undefined
-																		}
-																		onClick={(e) => {
-																			if (calcMode) {
-																				if (hasMoney) {
-																					toggleCellSelection(
-																						entry.id,
-																						Number(entry.amount)
-																					)
-																				}
-																				return
-																			}
-																			openEditor(
-																				e,
-																				w.id,
-																				w.label,
-																				p.id,
-																				p.name,
-																				entry
-																			)
-																		}}
-																	>
-																		{isSelected && (
-																			<span
-																				className='selection-check'
-																				aria-hidden='true'
-																			>
-																				<CheckRounded />
-																			</span>
-																		)}
-																		{!NO_AMOUNT_STATUSES.has(entry.status) && (
-																			<span className='amt'>
-																				<CountMoneyOptional
-																					value={entry.amount}
-																				/>
-																			</span>
-																		)}
-																		{entry.status !== 'expected_later' && (
-																			<span className='st'>{meta.label}</span>
-																		)}
-																	</GridBodyFill>
-																) : (
-																	<button
-																		type='button'
-																		data-cell-editor-anchor
-																		disabled={calcMode}
-																		style={
-																			calcMode
-																				? {
-																						cursor: 'not-allowed',
-																						opacity: 0.45,
-																					}
-																				: undefined
-																		}
-																		onClick={(e) => {
-																			if (calcMode) return
-																			openEditor(
-																				e,
-																				w.id,
-																				w.label,
-																				p.id,
-																				p.name,
-																				null
-																			)
-																		}}
-																	>
-																		<span className='placeholder'>+</span>
-																	</button>
-																)}
-															</GridBodyCell>
-														)
-													})}
-													<GridRowTotalCell>
-														<CountMoneyOptional value={rowSum} />
-													</GridRowTotalCell>
-												</RowBody>
-											)
-										})}
+									{rows.length === 0 && <EmptyMonth monthLabel={data.month.label} />}
 
-									<GridFooterCorner>Week total</GridFooterCorner>
-									{data.weeks.map((w) => (
-										<GridFooterCell key={w.id} $current={w.id === currentWeekId}>
-											<CountMoneyOptional value={columnTotals[w.id] ?? 0} />
-										</GridFooterCell>
-									))}
-									<GridFooterTotal>
-										<CountMoneyOptional value={grandTotal} />
-									</GridFooterTotal>
+									{rows.map(({ project: p, cells, leaving: isLeaving }, index) => {
+										const rowSum = sumCells(cells)
+										return (
+											<Row key={p.id} animate={animate} leaving={isLeaving}>
+												<GridProjectCell>
+													<div className='body'>
+														<span className='name'>{p.name}</span>
+														{p.clientName && (
+															<span className='client'>{p.clientName}</span>
+														)}
+													</div>
+													<button
+														type='button'
+														className='hide-btn'
+														onClick={() =>
+															setRemoving({
+																project: p,
+																cells,
+																index,
+																monthId: data.month.id,
+																monthLabel: data.month.label,
+															})
+														}
+														aria-label={`Remove ${p.name} from ${data.month.label}`}
+														title='Remove from this month'
+													>
+														<VisibilityOffOutlined />
+													</button>
+												</GridProjectCell>
+												{data.weeks.map((w) => {
+													const entry = cells[w.id] ?? null
+													const meta = entry ? STATUS_META[entry.status] : null
+													const hasMoney =
+														!!entry &&
+														!NO_AMOUNT_STATUSES.has(entry.status) &&
+														entry.amount != null &&
+														Number(entry.amount) > 0
+													const isSelected = !!(
+														entry && selectedAmounts[entry.id] !== undefined
+													)
+													return (
+														<GridBodyCell key={w.id} $empty={!entry}>
+															{entry && meta ? (
+																<FilledCell
+																	animate={animate}
+																	$bg={meta.bg}
+																	$fg={meta.fg}
+																	$accent={meta.color}
+																	$selected={isSelected}
+																	data-cell-editor-anchor
+																	disabled={calcMode && !hasMoney}
+																	style={
+																		calcMode && !hasMoney
+																			? {
+																					cursor: 'not-allowed',
+																					opacity: 0.55,
+																				}
+																			: undefined
+																	}
+																	onClick={(e) => {
+																		if (calcMode) {
+																			if (hasMoney) {
+																				toggleCellSelection(
+																					entry.id,
+																					Number(entry.amount)
+																				)
+																			}
+																			return
+																		}
+																		openEditor(
+																			e,
+																			w.id,
+																			w.label,
+																			p.id,
+																			p.name,
+																			entry
+																		)
+																	}}
+																>
+																	{isSelected && (
+																		<span
+																			className='selection-check'
+																			aria-hidden='true'
+																		>
+																			<CheckRounded />
+																		</span>
+																	)}
+																	{!NO_AMOUNT_STATUSES.has(entry.status) && (
+																		<span className='amt'>
+																			<CountMoneyOptional value={entry.amount} />
+																		</span>
+																	)}
+																	{entry.status !== 'expected_later' && (
+																		<span className='st'>{meta.label}</span>
+																	)}
+																</FilledCell>
+															) : (
+																<button
+																	type='button'
+																	data-cell-editor-anchor
+																	disabled={calcMode}
+																	style={
+																		calcMode
+																			? {
+																					cursor: 'not-allowed',
+																					opacity: 0.45,
+																				}
+																			: undefined
+																	}
+																	onClick={(e) => {
+																		if (calcMode) return
+																		openEditor(
+																			e,
+																			w.id,
+																			w.label,
+																			p.id,
+																			p.name,
+																			null
+																		)
+																	}}
+																>
+																	<span className='placeholder'>+</span>
+																</button>
+															)}
+														</GridBodyCell>
+													)
+												})}
+												<GridRowTotalCell>
+													<CountMoneyOptional value={rowSum} />
+												</GridRowTotalCell>
+											</Row>
+										)
+									})}
+
+									{rows.length > 0 && (
+										<>
+											<GridFooterCorner>Week total</GridFooterCorner>
+											{data.weeks.map((w) => (
+												<GridFooterCell key={w.id} $current={w.id === currentWeekId}>
+													<CountMoneyOptional value={columnTotals[w.id] ?? 0} />
+												</GridFooterCell>
+											))}
+											<GridFooterTotal>
+												<CountMoneyOptional value={grandTotal} />
+											</GridFooterTotal>
+										</>
+									)}
 								</GridChart>
 							</GridScroller>
 						)
@@ -840,6 +876,21 @@ const FinancialMonthPage = () => {
 					projectName={editor.projectName}
 					initial={editor.entry}
 					onClose={() => setEditor(null)}
+				/>
+			)}
+
+			{removing && (
+				<ConfirmModal
+					icon={<VisibilityOffOutlined />}
+					iconTone='danger'
+					title={`Remove from ${removing.monthLabel}?`}
+					description={<RemoveDescription row={removing} />}
+					confirmLabel='Remove'
+					confirmLoadingLabel='Removing…'
+					confirmColor='error'
+					onClose={() => setRemoving(null)}
+					onConfirm={handleRemove}
+					isLoading={isRemoving}
 				/>
 			)}
 
