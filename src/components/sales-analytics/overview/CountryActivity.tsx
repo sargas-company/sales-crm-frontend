@@ -7,7 +7,7 @@ import EmptyState from '../_shared/EmptyState'
 import { useGetCountryActivityQuery } from '../../../store/sales-analytics/salesAnalyticsApi'
 import { useSalesFilters } from '../../../page/analytics/filters/useSalesFilters'
 import { HeatmapChartWrap, HeatmapLegend, HeatmapSvg } from '../../../page/analytics/heatmap.styled'
-import { CountryBoard } from '../../../page/analytics/countryActivity.styled'
+import { CountryBoard, CountryControls } from '../../../page/analytics/countryActivity.styled'
 import type { SalesDateRangeKey } from '../../../store/sales-analytics/types/filters'
 import type {
 	CountryActivityRow,
@@ -15,8 +15,8 @@ import type {
 	HeatmapMetricValues,
 } from '../../../store/sales-analytics/types/aggregates'
 import { countryDisplayName, flagEmoji, locationIso2 } from '../../../utils/location'
-import CellTooltip from './CellTooltip'
 import MetricTabs from './MetricTabs'
+import TapeTabs from './TapeTabs'
 import {
 	CELL_GAP,
 	CELL_H,
@@ -29,7 +29,6 @@ import {
 	weekGridWidth,
 } from './heatGrid'
 import { heatColor, metricText, metricValue, numberColor } from './heatScale'
-import { useCellTooltip } from './useCellTooltip'
 
 interface Tally {
 	total: number
@@ -47,13 +46,15 @@ interface Country {
 	days: Map<string, Tally>
 }
 
-interface DayCell {
-	country: Country
-	date: string
-	values: HeatmapMetricValues
-}
-
 const UNKNOWN = 'Unknown'
+
+type CountryLimit = '10' | '20' | '30' | 'all'
+const LIMIT_OPTIONS: { key: CountryLimit; label: string }[] = [
+	{ key: '10', label: 'Top 10' },
+	{ key: '20', label: 'Top 20' },
+	{ key: '30', label: 'Top 30' },
+	{ key: 'all', label: 'All' },
+]
 
 /* Drawing units, multiplied by the scale like the cells themselves. */
 const HEAD_H = 56
@@ -158,14 +159,15 @@ const dayParts = (iso: string) => {
 const CountryActivity = () => {
 	const { filters } = useSalesFilters()
 	const [metric, setMetric] = useState<HeatmapMetric>('all')
+	const [limit, setLimit] = useState<CountryLimit>('10')
 	const { data, isError, refetch } = useGetCountryActivityQuery(filters)
-	const { hover, handleEnter, handleMove, handleLeave } = useCellTooltip<DayCell>()
 
 	const countries = useMemo(() => groupByCountry(data?.rows ?? []), [data])
 
 	const [wrapRef, width] = useWidth()
 	const [namesRef, namesWidth] = useWidth()
 	const scrollRef = useRef<HTMLDivElement | null>(null)
+	const fromEnd = useRef(0)
 
 	const board = useMemo(() => {
 		if (!data || width === 0) return null
@@ -189,16 +191,18 @@ const CountryActivity = () => {
 		const dates = [...data.dates, ...daysAfter(data.dates[period - 1], columns - period)]
 		const framed = columns > period
 
-		const rows = sortByActivity(countries, metric).map((country) => ({
+		const sorted = sortByActivity(countries, metric)
+		const shown = limit === 'all' ? sorted : sorted.slice(0, Number(limit))
+		const rows = shown.map((country) => ({
 			country,
-			cells: dates.map((date): DayCell | null => {
+			cells: dates.map((date) => {
 				const tally = country.days.get(date)
-				return tally ? { country, date, values: toValues(tally) } : null
+				return tally ? toValues(tally) : null
 			}),
 		}))
 		const max = Math.max(
 			0,
-			...rows.flatMap((r) => r.cells.map((c) => (c ? metricValue(c.values, metric) : 0)))
+			...rows.flatMap((r) => r.cells.map((c) => (c ? metricValue(c, metric) : 0)))
 		)
 
 		const svgW = sidePad + columns * stepX
@@ -252,7 +256,7 @@ const CountryActivity = () => {
 
 		rows.forEach(({ country, cells }, rowIdx) => {
 			cells.forEach((cell, col) => {
-				const value = cell ? metricValue(cell.values, metric) : 0
+				const value = cell ? metricValue(cell, metric) : 0
 				const x = sidePad + col * stepX
 				const y = HEAD_H + rowIdx * stepY
 				nodes.push(
@@ -269,12 +273,9 @@ const CountryActivity = () => {
 						role={cell ? 'img' : undefined}
 						aria-label={
 							cell
-								? `${country.name}, ${dates[col]}: ${cell.values.total} posts, ${cell.values.qualified} qualified, ${cell.values.hot} hot`
+								? `${country.name}, ${dates[col]}: ${cell.total} posts, ${cell.qualified} qualified, ${cell.hot} hot`
 								: undefined
 						}
-						onMouseEnter={cell ? (e) => handleEnter(cell, e) : undefined}
-						onMouseMove={cell ? handleMove : undefined}
-						onMouseLeave={cell ? handleLeave : undefined}
 					/>,
 					cell && (
 						<text
@@ -313,7 +314,13 @@ const CountryActivity = () => {
 						</div>
 					))}
 				</div>
-				<div className='ca-days' ref={scrollRef}>
+				<div
+					className='ca-days'
+					ref={scrollRef}
+					onScroll={({ currentTarget: el }) => {
+						fromEnd.current = el.scrollWidth - el.clientWidth - el.scrollLeft
+					}}
+				>
 					<HeatmapSvg
 						viewBox={`0 0 ${svgW} ${svgH}`}
 						role='figure'
@@ -330,26 +337,33 @@ const CountryActivity = () => {
 				</div>
 			</CountryBoard>
 		)
-		// The hover handlers only touch refs and a state setter.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [data, countries, metric, width, namesWidth, filters.dateRange])
+	}, [data, countries, metric, limit, width, namesRef, namesWidth, filters.dateRange])
 
-	// Thirty full-size days are wider than the card: open at today, not at
-	// the oldest day. Keyed by period and layout, so a live refetch or a
-	// metric switch keeps the scroll.
-	const lastDate = data?.dates[data.dates.length - 1]
+	// Thirty full-size days are wider than the card: a new period opens at
+	// today, not at the oldest day. Anything else that changes the layout,
+	// such as a longer country name appearing, keeps the days in view.
+	const period = data ? `${data.dates.length}:${data.dates[data.dates.length - 1]}` : ''
+	useLayoutEffect(() => {
+		fromEnd.current = 0
+	}, [period])
 	useLayoutEffect(() => {
 		const el = scrollRef.current
-		if (el) el.scrollLeft = el.scrollWidth
-	}, [width, namesWidth, data?.dates.length, lastDate])
-
-	const hoverDay = hover && dayParts(hover.cell.date)
+		if (el) el.scrollLeft = el.scrollWidth - el.clientWidth - fromEnd.current
+	}, [period, width, namesWidth])
 
 	return (
 		<SectionCard
 			title='Country activity'
 			action={
-				<MetricTabs metric={metric} onChange={setMetric} label='Country activity metric' />
+				<CountryControls>
+					<TapeTabs<CountryLimit>
+						options={LIMIT_OPTIONS}
+						value={limit}
+						onChange={setLimit}
+						label='Number of countries'
+					/>
+					<MetricTabs metric={metric} onChange={setMetric} label='Country activity metric' />
+				</CountryControls>
 			}
 		>
 			<HeatmapChartWrap ref={wrapRef}>
@@ -373,16 +387,6 @@ const CountryActivity = () => {
 					</>
 				)}
 			</HeatmapChartWrap>
-
-			{hover && hoverDay && (
-				<CellTooltip
-					x={hover.x}
-					y={hover.y}
-					title={`${hover.cell.country.flag} ${hover.cell.country.name}`.trim()}
-					aside={`${hoverDay.weekday} · ${hoverDay.day} ${hoverDay.month}`}
-					values={hover.cell.values}
-				/>
-			)}
 		</SectionCard>
 	)
 }

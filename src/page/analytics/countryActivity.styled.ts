@@ -1,6 +1,19 @@
 import styled from 'styled-components'
 import { T } from '../../components/sales-analytics/_shared/tokens'
 
+/* Two switchers side by side; stacked when the card is too narrow. */
+export const CountryControls = styled('div')`
+	display: flex;
+	align-items: center;
+	gap: 12px;
+
+	@media (max-width: 1240px) {
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 8px;
+	}
+`
+
 interface BoardProps {
 	$scale: number
 	$scrolls: boolean
