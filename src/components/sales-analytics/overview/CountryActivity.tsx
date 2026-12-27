@@ -59,6 +59,8 @@ const UNKNOWN = 'Unknown'
 const HEAD_H = 56
 const SIDE_PAD = 6
 const BOTTOM_PAD = 6
+/* The date on top and the number in a cell share one size. */
+const NUMBER_FONT = 12
 
 /** Live width of an element; attach the returned setter as its ref. */
 const useWidth = () => {
@@ -235,7 +237,7 @@ const CountryActivity = () => {
 					<tspan
 						x={x}
 						y={28}
-						fontSize={12}
+						fontSize={NUMBER_FONT}
 						fontWeight={inFrame ? 800 : 700}
 						fill={inFrame ? PERIOD_INK : T.textStrong}
 					>
@@ -278,6 +280,7 @@ const CountryActivity = () => {
 						<text
 							key={`n-${country.key}-${dates[col]}`}
 							className='heat-num'
+							style={{ fontSize: NUMBER_FONT }}
 							x={x + cellW / 2}
 							y={y + cellH / 2}
 							dy='0.35em'
