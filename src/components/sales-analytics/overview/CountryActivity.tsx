@@ -60,6 +60,8 @@ const LIMIT_OPTIONS: { key: CountryLimit; label: string }[] = [
 const HEAD_H = 56
 const SIDE_PAD = 6
 const BOTTOM_PAD = 6
+/* Extra room before a Monday, so the days read as weeks. */
+const WEEK_GAP = 8
 /* The date on top and the number in a cell share one size. */
 const NUMBER_FONT = 12
 
@@ -145,6 +147,8 @@ const sortByActivity = (countries: Country[], metric: HeatmapMetric): Country[] 
 	)
 }
 
+const isMonday = (iso: string): boolean => new Date(`${iso}T00:00:00Z`).getUTCDay() === 1
+
 const dayParts = (iso: string) => {
 	const date = new Date(`${iso}T00:00:00Z`)
 	const part = (options: Intl.DateTimeFormatOptions) =>
@@ -172,7 +176,8 @@ const CountryActivity = () => {
 	const board = useMemo(() => {
 		if (!data || width === 0) return null
 		const { cellW: heatW, cellH, scale } = cellFor(filters.dateRange, width)
-		const heatStep = heatW + CELL_GAP
+		// An average day, its share of the gap between weeks included.
+		const heatStep = heatW + CELL_GAP + WEEK_GAP / 7
 		const stepY = cellH + CELL_GAP
 		const period = data.dates.length
 
@@ -186,10 +191,19 @@ const CountryActivity = () => {
 		const sidePad = scrolls ? CELL_GAP : SIDE_PAD
 		const visible = Math.max(1, Math.round((free - sidePad) / heatStep))
 		const columns = Math.max(period, visible)
-		const stepX = (free - sidePad) / (scrolls ? visible : columns)
-		const cellW = stepX - CELL_GAP
 		const dates = [...data.dates, ...daysAfter(data.dates[period - 1], columns - period)]
 		const framed = columns > period
+
+		// The gap goes between two columns, so a leading Monday has none.
+		const inView = scrolls ? dates.slice(-visible) : dates
+		const gapsInView = inView.slice(1).filter(isMonday).length * WEEK_GAP
+		const stepX = (free - sidePad - gapsInView) / inView.length
+		const cellW = stepX - CELL_GAP
+		let weekGaps = 0
+		const xs = dates.map((date, col) => {
+			if (col > 0 && isMonday(date)) weekGaps += WEEK_GAP
+			return sidePad + col * stepX + weekGaps
+		})
 
 		const sorted = sortByActivity(countries, metric)
 		const shown = limit === 'all' ? sorted : sorted.slice(0, Number(limit))
@@ -205,18 +219,19 @@ const CountryActivity = () => {
 			...rows.flatMap((r) => r.cells.map((c) => (c ? metricValue(c, metric) : 0)))
 		)
 
-		const svgW = sidePad + columns * stepX
+		const svgW = xs[columns - 1] + stepX
 		const svgH = HEAD_H + rows.length * stepY + BOTTOM_PAD
 		const nodes: (JSX.Element | null)[] = []
 
 		if (framed) {
+			const end = xs[period - 1] + cellW
 			nodes.push(
 				<rect
 					key='period'
 					x={sidePad - 4}
 					y={HEAD_H - 4}
 					// The right side runs inside the gap, or the next column covers it.
-					width={period * stepX - CELL_GAP / 2 + 4}
+					width={end + Math.min(4, (xs[period] - end) / 2) - (sidePad - 4)}
 					height={rows.length * stepY - CELL_GAP + 8}
 					{...PERIOD_FRAME}
 				/>
@@ -227,8 +242,8 @@ const CountryActivity = () => {
 			const { weekday, day, month } = dayParts(date)
 			const inFrame = framed && col < period
 			// Mondays are red everywhere, so the eye can split the days into weeks.
-			const ink = weekday === 'Mon' ? T.error : inFrame ? PERIOD_INK : null
-			const x = sidePad + col * stepX + cellW / 2
+			const ink = isMonday(date) ? T.error : inFrame ? PERIOD_INK : null
+			const x = xs[col] + cellW / 2
 			nodes.push(
 				<text
 					key={`d-${date}`}
@@ -259,7 +274,7 @@ const CountryActivity = () => {
 		rows.forEach(({ country, cells }, rowIdx) => {
 			cells.forEach((cell, col) => {
 				const value = cell ? metricValue(cell, metric) : 0
-				const x = sidePad + col * stepX
+				const x = xs[col]
 				const y = HEAD_H + rowIdx * stepY
 				nodes.push(
 					<rect
