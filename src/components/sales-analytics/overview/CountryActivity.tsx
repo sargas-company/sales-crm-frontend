@@ -226,6 +226,8 @@ const CountryActivity = () => {
 		dates.forEach((date, col) => {
 			const { weekday, day, month } = dayParts(date)
 			const inFrame = framed && col < period
+			// Mondays are red everywhere, so the eye can split the days into weeks.
+			const ink = weekday === 'Mon' ? T.error : inFrame ? PERIOD_INK : null
 			const x = sidePad + col * stepX + cellW / 2
 			nodes.push(
 				<text
@@ -233,7 +235,7 @@ const CountryActivity = () => {
 					textAnchor='middle'
 					fontSize={11}
 					fontWeight={600}
-					fill={inFrame ? PERIOD_INK : T.textSecondary}
+					fill={ink ?? T.textSecondary}
 				>
 					<tspan x={x} y={12}>
 						{weekday}
@@ -243,7 +245,7 @@ const CountryActivity = () => {
 						y={28}
 						fontSize={NUMBER_FONT}
 						fontWeight={inFrame ? 800 : 700}
-						fill={inFrame ? PERIOD_INK : T.textStrong}
+						fill={ink ?? T.textStrong}
 					>
 						{day}
 					</tspan>
