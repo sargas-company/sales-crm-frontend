@@ -43,6 +43,14 @@ export interface AiSpendSummary {
 
 export type HeatmapMetric = 'all' | 'qualified' | 'hot' | 'qualifiedRate' | 'averageScore'
 
+export interface HeatmapMetricValues {
+	total: number
+	qualified: number
+	hot: number
+	qualifiedRate: number
+	averageScore: number
+}
+
 export interface HeatmapCountry {
 	name: string
 	count: number
@@ -79,6 +87,25 @@ export interface HeatmapData {
 	sampleSize: number
 	maxValue: number
 	dailyMaxValue?: number
+}
+
+/** Posts of one country on one local day. `country` is the raw stored
+ *  text; spellings of the same country are merged on the client. */
+export interface CountryActivityRow {
+	country: string | null
+	date: string
+	total: number
+	qualified: number
+	hot: number
+	scoreSum: number
+	scored: number
+}
+
+export interface CountryActivityData {
+	timezone: string
+	/** Every day of the period, oldest first, including empty ones. */
+	dates: string[]
+	rows: CountryActivityRow[]
 }
 
 export interface CoverageWindow {

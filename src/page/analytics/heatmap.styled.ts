@@ -106,11 +106,21 @@ export const HeatmapSvg = styled('svg')`
 		cursor: pointer;
 	}
 	.heat-cell.active:hover {
-		opacity: 0.85;
 		transform: scale(1.06);
 	}
 	.heat-cell:focus {
+		outline: none;
+	}
+	.heat-cell:focus-visible {
 		outline: 2px solid #0369a1;
+	}
+	.heat-num {
+		font-size: 13px;
+		font-weight: 700;
+		letter-spacing: -0.2px;
+		font-variant-numeric: tabular-nums;
+		pointer-events: none;
+		user-select: none;
 	}
 `
 

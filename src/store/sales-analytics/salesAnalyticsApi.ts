@@ -3,6 +3,7 @@ import type { ScannerHealth, ScannerHealthFilters } from './types/scanner'
 import type { SalesFilters } from './types/filters'
 import type {
 	AiSpendSummary,
+	CountryActivityData,
 	FiltersOptions,
 	HeatmapData,
 	HeatmapMetric,
@@ -80,6 +81,14 @@ export const salesAnalyticsApi = baseApi.injectEndpoints({
 			providesTags: ['SalesFeedback'],
 		}),
 
+		getCountryActivity: builder.query<CountryActivityData, SalesFilters>({
+			query: (filters) => ({
+				url: '/analytics/country-activity',
+				params: filtersToQueryParams(filters),
+			}),
+			providesTags: ['SalesFeedback'],
+		}),
+
 		getJobPostById: builder.query<MockJobPost | null, string>({
 			query: (id) => ({ url: `/analytics/job-posts/${id}` }),
 			providesTags: ['SalesFeedback'],
@@ -104,6 +113,7 @@ export const {
 	useGetFiltersOptionsQuery,
 	useGetSalesOverviewQuery,
 	useGetOpportunityHeatmapQuery,
+	useGetCountryActivityQuery,
 	useGetJobPostByIdQuery,
 	useGetAiSpendQuery,
 } = salesAnalyticsApi

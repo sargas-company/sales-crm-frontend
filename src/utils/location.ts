@@ -209,9 +209,15 @@ const COUNTRY_NAMES_BY_LOWER: Record<string, string> = {
  * the flag either way.
  */
 export function locationFlag(raw: string | null | undefined): string {
-	if (!raw) return ''
+	return flagEmoji(locationIso2(raw))
+}
+
+/** ISO-3166 code behind the same free-text inputs `locationFlag` takes,
+ *  or null for an unknown country. */
+export function locationIso2(raw: string | null | undefined): string | null {
+	if (!raw) return null
 	const trimmed = raw.trim()
-	if (!trimmed) return ''
+	if (!trimmed) return null
 	// Country is always after the LAST comma; a comma-less string IS
 	// the country.
 	const tail = trimmed
@@ -219,18 +225,18 @@ export function locationFlag(raw: string | null | undefined): string {
 		.map((p) => p.trim())
 		.filter(Boolean)
 		.pop()
-	if (!tail) return ''
+	if (!tail) return null
 	// Alias / name path takes priority over ISO2 — otherwise free-text
 	// "UK" would be rendered as the invalid U+K regional-indicator
 	// pair rather than resolving to the GB flag.
 	const aliasMatch = COUNTRY_NAMES_BY_LOWER[tail.toLowerCase()]
-	if (aliasMatch) return flagEmoji(aliasMatch)
+	if (aliasMatch) return aliasMatch
 	// ISO2 fast path (only for genuine ISO codes that didn't match an
 	// alias above).
 	if (tail.length === 2 && /^[A-Za-z]{2}$/.test(tail)) {
-		return flagEmoji(tail.toUpperCase())
+		return tail.toUpperCase()
 	}
-	return ''
+	return null
 }
 
 export function formatLocation(input: {

@@ -3,6 +3,7 @@ import AiPipelinePanel from '../../../components/sales-analytics/overview/AiPipe
 import AiSpendBlock from '../../../components/sales-analytics/overview/AiSpendBlock'
 import KpiSummary from '../../../components/sales-analytics/overview/KpiSummary'
 import OpportunityHeatmap from '../../../components/sales-analytics/overview/OpportunityHeatmap'
+import CountryActivity from '../../../components/sales-analytics/overview/CountryActivity'
 import { TabPanel } from '../salesAnalytics.styled'
 import { useAnalyticsStream } from '../../../hooks/useAnalyticsStream'
 import { useSalesFilters } from '../filters/useSalesFilters'
@@ -22,6 +23,7 @@ const OverviewTab = () => {
 			<KpiSummary />
 			<AiSpendBlock />
 			<OpportunityHeatmap />
+			<CountryActivity />
 		</TabPanel>
 	)
 }

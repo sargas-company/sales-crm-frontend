@@ -1,5 +1,4 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import SectionCard from '../_shared/SectionCard'
 import { useGetOpportunityHeatmapQuery } from '../../../store/sales-analytics/salesAnalyticsApi'
 import { useSalesFilters } from '../../../page/analytics/filters/useSalesFilters'
@@ -11,14 +10,27 @@ import {
 	HeatmapChartWrap,
 	HeatmapLegend,
 	HeatmapSvg,
-	HeatmapTooltip,
-	MetricSwitcher,
-	MetricTapeIndicator,
 	Recommendations,
 } from '../../../page/analytics/heatmap.styled'
 import type { HeatmapDailyCell, HeatmapMetric } from '../../../store/sales-analytics/types/aggregates'
 import { WEEKDAY_LABELS, partsInZone } from '../../../store/sales-analytics/utils/timezone'
 import { DEFAULT_TIMEZONE } from '../../../store/sales-analytics/config'
+import CellTooltip from './CellTooltip'
+import MetricTabs from './MetricTabs'
+import {
+	CELL_GAP,
+	CELL_H,
+	CELL_W,
+	DAILY_RIGHT_PAD,
+	DATED_LEFT_PAD,
+	LEFT_PAD,
+	PERIOD_FRAME,
+	PERIOD_INK,
+	dailyCellSize,
+	weekGridWidth,
+} from './heatGrid'
+import { heatColor, metricText, metricValue, numberColor } from './heatScale'
+import { useCellTooltip } from './useCellTooltip'
 
 const MONTH_SHORT = [
 	'Jan',
@@ -50,30 +62,7 @@ const FULL_WEEKDAY_LABELS = [
 	'Sunday',
 ] as const
 
-const METRIC_OPTIONS: { key: HeatmapMetric; label: string }[] = [
-	{ key: 'all', label: 'All' },
-	{ key: 'qualified', label: 'Qualified 50+' },
-	{ key: 'hot', label: 'Hot 75+' },
-	{ key: 'qualifiedRate', label: 'Qual. rate' },
-	{ key: 'averageScore', label: 'Avg score' },
-]
-
-const CELL_W = 40
-const CELL_H = 32
-const CELL_GAP = 3
-const LEFT_PAD = 48
 const TOP_PAD = 26
-
-const heatColor = (v: number, max: number): string => {
-	if (max <= 0 || v <= 0) return T.subtleBg
-	const t = Math.min(1, v / max)
-	const start = { r: 224, g: 242, b: 254 }
-	const end = { r: 3, g: 105, b: 161 }
-	const r = Math.round(start.r + (end.r - start.r) * t)
-	const g = Math.round(start.g + (end.g - start.g) * t)
-	const b = Math.round(start.b + (end.b - start.b) * t)
-	return `rgb(${r}, ${g}, ${b})`
-}
 
 interface HeatCountry {
 	name: string
@@ -152,22 +141,68 @@ interface HeatCell {
 	countries: HeatCountry[]
 }
 
-const cellValue = (cell: HeatCell, metric: HeatmapMetric): number => {
-	if (metric === 'all') return cell.total
-	if (metric === 'qualified') return cell.qualified
-	if (metric === 'hot') return cell.hot
-	if (metric === 'qualifiedRate') return cell.qualifiedRate
-	return cell.averageScore
-}
-
-interface HoverState {
-	cell: HeatCell
+interface CellBox {
 	x: number
 	y: number
-	flipX: boolean
+	w: number
+	h: number
 }
 
-const TOOLTIP_W = 240
+/* The number printed in a cell is the value its colour encodes. Hours
+ * without posts stay blank, so "0" always means "posts came in, none
+ * of them matched this metric". */
+const cellNumber = (
+	key: string,
+	cell: HeatCell,
+	metric: HeatmapMetric,
+	max: number,
+	box: CellBox
+): JSX.Element | null => {
+	if (cell.total === 0) return null
+	const v = metricValue(cell, metric)
+	return (
+		<text
+			key={key}
+			className='heat-num'
+			x={box.x + box.w / 2}
+			y={box.y + box.h / 2}
+			dy='0.35em'
+			textAnchor='middle'
+			fill={numberColor(v, max)}
+			aria-hidden='true'
+		>
+			{metricText(v, metric)}
+		</text>
+	)
+}
+
+interface HeatRow {
+	weekdayIndex: number
+	label: string
+}
+
+const datedLabel = (weekdayIndex: number, day: number, month: number): string =>
+	`${WEEKDAY_LABELS[weekdayIndex]} · ${String(day).padStart(2, '0')} ${MONTH_SHORT[month - 1] ?? ''}`
+
+const WEEKDAY_ROWS: HeatRow[] = WEEKDAY_LABELS.map((label, weekdayIndex) => ({
+	weekdayIndex,
+	label,
+}))
+
+/* Seven days ending today, oldest first. Each weekday occurs once, so
+ * its row can carry a date — otherwise, midweek, last week's Thursday
+ * would sit below today and look like a day that hasn't come yet. */
+const lastSevenDayRows = (timezone: string): HeatRow[] => {
+	const [y, m, d] = partsInZone(new Date(), timezone).weekLabel.split('-').map(Number)
+	return Array.from({ length: 7 }, (_, i) => {
+		const date = new Date(Date.UTC(y, m - 1, d - 6 + i))
+		const weekdayIndex = (date.getUTCDay() + 6) % 7
+		return {
+			weekdayIndex,
+			label: datedLabel(weekdayIndex, date.getUTCDate(), date.getUTCMonth() + 1),
+		}
+	})
+}
 
 const HOUR_BANDS: { key: string; label: string; from: number; to: number }[] = [
 	{ key: 'morning', label: 'Morning', from: 6, to: 12 },
@@ -272,7 +307,7 @@ const buildRecommendations = (cells: HeatCell[]): Recommendation[] => {
 const OpportunityHeatmap = () => {
 	const { filters } = useSalesFilters()
 	const [metric, setMetric] = useState<HeatmapMetric>('qualified')
-	const [hover, setHover] = useState<HoverState | null>(null)
+	const { hover, handleEnter, handleMove, handleLeave } = useCellTooltip<HeatCell>()
 	const { data, isLoading, isError, refetch } = useGetOpportunityHeatmapQuery({
 		filters,
 		metric,
@@ -284,6 +319,14 @@ const OpportunityHeatmap = () => {
 	)
 	const highlightRow = filters.dateRange === 'today' ? todayWeekdayIndex : null
 	const isDailyView = filters.dateRange === '30d' && !!data?.dailyCells
+	const isSevenDays = filters.dateRange === '7d'
+	const weekRows = useMemo(
+		() =>
+			isSevenDays ? lastSevenDayRows(filters.timezone ?? DEFAULT_TIMEZONE) : WEEKDAY_ROWS,
+		// `data` is a dependency so the dates roll over with a refetch after midnight.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[isSevenDays, filters.timezone, data]
+	)
 
 	const dailyWrapRef = useRef<HTMLDivElement | null>(null)
 	const [dailyWrapWidth, setDailyWrapWidth] = useState(0)
@@ -296,25 +339,6 @@ const OpportunityHeatmap = () => {
 		ro.observe(el)
 		return () => ro.disconnect()
 	}, [isDailyView])
-
-	const handleEnter = (cell: HeatCell, e: React.MouseEvent) => {
-		setHover({
-			cell,
-			x: e.clientX,
-			y: e.clientY,
-			flipX: e.clientX > window.innerWidth - TOOLTIP_W,
-		})
-	}
-	const handleMove = (e: React.MouseEvent) => {
-		if (!hover) return
-		setHover({
-			...hover,
-			x: e.clientX,
-			y: e.clientY,
-			flipX: e.clientX > window.innerWidth - TOOLTIP_W,
-		})
-	}
-	const handleLeave = () => setHover(null)
 
 	const recommendations = useMemo(
 		() => (data ? buildRecommendations(data.cells) : []),
@@ -331,16 +355,11 @@ const OpportunityHeatmap = () => {
 			dayMap.set(c.date, list)
 		}
 		const days = Array.from(dayMap.keys()).sort()
-		const dailyLeftPad = 96
-		const rightPad = 4
-		const usableWidth = Math.max(0, dailyWrapWidth - dailyLeftPad - rightPad)
-		const cellW = usableWidth > 0
-			? Math.max(CELL_W, Math.floor((usableWidth - 23 * CELL_GAP) / 24))
-			: CELL_W
-		const cellH = Math.min(cellW, Math.max(CELL_H, Math.round(cellW * 0.75)))
-		const width = dailyLeftPad + 24 * (cellW + CELL_GAP) + rightPad
+		const dailyLeftPad = DATED_LEFT_PAD
+		const { cellW, cellH } = dailyCellSize(dailyWrapWidth)
+		const width = dailyLeftPad + 24 * (cellW + CELL_GAP) + DAILY_RIGHT_PAD
 		const height = TOP_PAD + days.length * (cellH + CELL_GAP) + 20
-		const nodes: JSX.Element[] = []
+		const nodes: (JSX.Element | null)[] = []
 
 		for (let h = 0; h < 24; h++) {
 			if (h % 3 === 0) {
@@ -365,9 +384,7 @@ const OpportunityHeatmap = () => {
 			const first = rowCells[0]
 			if (!first) return
 			const { day, month } = parseIsoDate(iso)
-			const label = `${WEEKDAY_LABELS[first.weekdayIndex]} · ${String(day).padStart(2, '0')} ${
-				MONTH_SHORT[month - 1] ?? ''
-			}`
+			const label = datedLabel(first.weekdayIndex, day, month)
 			nodes.push(
 				<text
 					key={`d-wl-${iso}`}
@@ -382,7 +399,7 @@ const OpportunityHeatmap = () => {
 				</text>
 			)
 			for (const cell of rowCells) {
-				const v = cellValue(cell, metric)
+				const v = metricValue(cell, metric)
 				const isActive = cell.total > 0
 				const x = dailyLeftPad + cell.hour * (cellW + CELL_GAP)
 				const y = TOP_PAD + rowIdx * (cellH + CELL_GAP)
@@ -403,7 +420,13 @@ const OpportunityHeatmap = () => {
 						onMouseEnter={isActive ? (e) => handleEnter(cell, e) : undefined}
 						onMouseLeave={isActive ? handleLeave : undefined}
 						onMouseMove={isActive ? handleMove : undefined}
-					/>
+					/>,
+					cellNumber(`d-n-${iso}-${cell.hour}`, cell, metric, dailyMax, {
+						x,
+						y,
+						w: cellW,
+						h: cellH,
+					})
 				)
 			}
 		})
@@ -413,24 +436,20 @@ const OpportunityHeatmap = () => {
 
 	const svg = useMemo(() => {
 		if (!data) return null
-		const width = LEFT_PAD + 24 * (CELL_W + CELL_GAP)
+		const leftPad = isSevenDays ? DATED_LEFT_PAD : LEFT_PAD
+		const width = weekGridWidth(leftPad)
 		const height = TOP_PAD + 7 * (CELL_H + CELL_GAP) + 20
-		const nodes: JSX.Element[] = []
+		const nodes: (JSX.Element | null)[] = []
 
 		if (highlightRow !== null) {
 			nodes.push(
 				<rect
 					key='today-row-bg'
-					x={LEFT_PAD - 6}
+					x={leftPad - 6}
 					y={TOP_PAD + highlightRow * (CELL_H + CELL_GAP) - 4}
-					width={width - LEFT_PAD + 12}
+					width={width - leftPad + 12}
 					height={CELL_H + 8}
-					rx={8}
-					ry={8}
-					fill='rgba(2, 132, 199, 0.06)'
-					stroke='rgba(2, 132, 199, 0.28)'
-					strokeWidth={1}
-					strokeDasharray='4 4'
+					{...PERIOD_FRAME}
 				/>
 			)
 		}
@@ -440,7 +459,7 @@ const OpportunityHeatmap = () => {
 				nodes.push(
 					<text
 						key={`hx-${h}`}
-						x={LEFT_PAD + h * (CELL_W + CELL_GAP) + CELL_W / 2}
+						x={leftPad + h * (CELL_W + CELL_GAP) + CELL_W / 2}
 						y={TOP_PAD - 8}
 						textAnchor='middle'
 						fontSize={11}
@@ -452,28 +471,29 @@ const OpportunityHeatmap = () => {
 				)
 			}
 		}
-		for (let w = 0; w < 7; w++) {
-			const isHighlighted = w === highlightRow
+		weekRows.forEach((row, w) => {
+			const isHighlighted = row.weekdayIndex === highlightRow
 			nodes.push(
 				<text
 					key={`wl-${w}`}
-					x={LEFT_PAD - 10}
+					x={leftPad - 10}
 					y={TOP_PAD + w * (CELL_H + CELL_GAP) + CELL_H * 0.65}
 					textAnchor='end'
 					fontSize={12}
 					fontWeight={isHighlighted ? 800 : 600}
-					fill={isHighlighted ? '#0369a1' : T.textStrong}
+					fill={isHighlighted ? PERIOD_INK : T.textStrong}
 				>
-					{WEEKDAY_LABELS[w]}
+					{row.label}
 				</text>
 			)
-		}
+		})
+		const rowOf = new Map(weekRows.map((row, i) => [row.weekdayIndex, i]))
 		for (const cell of data.cells) {
-			const v = cellValue(cell, metric)
+			const v = metricValue(cell, metric)
 			const isActive = cell.total > 0
 			const dimmed = highlightRow !== null && cell.weekdayIndex !== highlightRow
-			const x = LEFT_PAD + cell.hour * (CELL_W + CELL_GAP)
-			const y = TOP_PAD + cell.weekdayIndex * (CELL_H + CELL_GAP)
+			const x = leftPad + cell.hour * (CELL_W + CELL_GAP)
+			const y = TOP_PAD + (rowOf.get(cell.weekdayIndex) ?? 0) * (CELL_H + CELL_GAP)
 			nodes.push(
 				<rect
 					key={`c-${cell.weekdayIndex}-${cell.hour}`}
@@ -495,65 +515,24 @@ const OpportunityHeatmap = () => {
 					onMouseEnter={isActive ? (e) => handleEnter(cell, e) : undefined}
 					onMouseLeave={isActive ? handleLeave : undefined}
 					onMouseMove={isActive ? handleMove : undefined}
-				/>
+				/>,
+				cellNumber(`n-${cell.weekdayIndex}-${cell.hour}`, cell, metric, data.maxValue, {
+					x,
+					y,
+					w: CELL_W,
+					h: CELL_H,
+				})
 			)
 		}
 		return { nodes, width, height }
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [data, metric, highlightRow])
-
-	// Sliding tape-indicator — mirrors the main SalesFiltersBar
-	// behaviour so the two filters share the same spring-ease motion.
-	const metricRef = useRef<HTMLDivElement | null>(null)
-	const [metricInd, setMetricInd] = useState<{
-		left: number
-		width: number
-		opacity: number
-	}>({ left: 0, width: 0, opacity: 0 })
-	useLayoutEffect(() => {
-		if (!metricRef.current) return
-		const el = metricRef.current.querySelector<HTMLButtonElement>(
-			'[data-active="true"]',
-		)
-		if (el) {
-			setMetricInd({
-				left: el.offsetLeft,
-				width: el.offsetWidth,
-				opacity: 1,
-			})
-		}
-	}, [metric])
+	}, [data, metric, highlightRow, weekRows, isSevenDays])
 
 	return (
 		<SectionCard
 			title='Opportunity heatmap'
 			action={
-				<MetricSwitcher
-					ref={metricRef}
-					role='tablist'
-					aria-label='Heatmap metric'
-				>
-					<MetricTapeIndicator
-						style={{
-							transform: `translateX(${metricInd.left}px) rotate(-1.2deg)`,
-							width: `${metricInd.width}px`,
-							opacity: metricInd.opacity,
-						}}
-					/>
-					{METRIC_OPTIONS.map((opt) => (
-						<button
-							key={opt.key}
-							type='button'
-							role='tab'
-							data-active={metric === opt.key || undefined}
-							aria-selected={metric === opt.key}
-							className={metric === opt.key ? 'active' : ''}
-							onClick={() => setMetric(opt.key)}
-						>
-							{opt.label}
-						</button>
-					))}
-				</MetricSwitcher>
+				<MetricTabs metric={metric} onChange={setMetric} label='Heatmap metric' />
 			}
 		>
 			<HeatmapChartWrap>
@@ -643,72 +622,40 @@ const OpportunityHeatmap = () => {
 				)}
 			</HeatmapChartWrap>
 
-			{hover &&
-				createPortal(
-					<HeatmapTooltip
-						style={{
-							left: hover.flipX ? undefined : hover.x + 14,
-							right: hover.flipX ? window.innerWidth - hover.x + 14 : undefined,
-							top: hover.y + 14,
-						}}
-						role='tooltip'
-					>
-						<div className='ht-head'>
-							<span className='ht-day'>{WEEKDAY_LABELS[hover.cell.weekdayIndex]}</span>
-							<span className='ht-hours'>
-								{String(hover.cell.hour).padStart(2, '0')}:00–
-								{String((hover.cell.hour + 1) % 24).padStart(2, '0')}:00
-							</span>
-						</div>
-						<div className='ht-total'>
-							<span className='ht-total-num'>{hover.cell.total}</span>
-							<span className='ht-total-label'>posts</span>
-						</div>
-						<div className='ht-grid'>
-							<div className='ht-item'>
-								<span className='ht-item-label'>Qualified 50+</span>
-								<span className='ht-item-value'>{hover.cell.qualified}</span>
-							</div>
-							<div className='ht-item'>
-								<span className='ht-item-label'>Hot 75+</span>
-								<span className='ht-item-value'>{hover.cell.hot}</span>
-							</div>
-							<div className='ht-item'>
-								<span className='ht-item-label'>Qual. rate</span>
-								<span className='ht-item-value'>{hover.cell.qualifiedRate}%</span>
-							</div>
-							<div className='ht-item'>
-								<span className='ht-item-label'>Avg score</span>
-								<span className='ht-item-value'>{hover.cell.averageScore}</span>
-							</div>
-						</div>
-						{hover.cell.countries && hover.cell.countries.length > 0 && (
-							<div className='ht-countries'>
-								<div className='ht-countries-head'>By country</div>
-								<ul className='ht-countries-list'>
-									{hover.cell.countries.slice(0, 10).map((c) => {
-										const { flag, label } = prettyCountry(c.name)
-										return (
-											<li key={c.name}>
-												<span className='ht-country-name'>
-													{flag && <span className='ht-country-flag'>{flag}</span>}
-													{label}
-												</span>
-												<span className='ht-country-count'>{c.count}</span>
-											</li>
-										)
-									})}
-									{hover.cell.countries.length > 10 && (
-										<li className='ht-country-more'>
-											+{hover.cell.countries.length - 10} more
+			{hover && (
+				<CellTooltip
+					x={hover.x}
+					y={hover.y}
+					title={WEEKDAY_LABELS[hover.cell.weekdayIndex]}
+					aside={`${fmtHour(hover.cell.hour)}–${fmtHour((hover.cell.hour + 1) % 24)}`}
+					values={hover.cell}
+				>
+					{hover.cell.countries && hover.cell.countries.length > 0 && (
+						<div className='ht-countries'>
+							<div className='ht-countries-head'>By country</div>
+							<ul className='ht-countries-list'>
+								{hover.cell.countries.slice(0, 10).map((c) => {
+									const { flag, label } = prettyCountry(c.name)
+									return (
+										<li key={c.name}>
+											<span className='ht-country-name'>
+												{flag && <span className='ht-country-flag'>{flag}</span>}
+												{label}
+											</span>
+											<span className='ht-country-count'>{c.count}</span>
 										</li>
-									)}
-								</ul>
-							</div>
-						)}
-					</HeatmapTooltip>,
-					document.body
-				)}
+									)
+								})}
+								{hover.cell.countries.length > 10 && (
+									<li className='ht-country-more'>
+										+{hover.cell.countries.length - 10} more
+									</li>
+								)}
+							</ul>
+						</div>
+					)}
+				</CellTooltip>
+			)}
 		</SectionCard>
 	)
 }
