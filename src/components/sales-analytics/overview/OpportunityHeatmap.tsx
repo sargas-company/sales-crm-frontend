@@ -306,7 +306,7 @@ const buildRecommendations = (cells: HeatCell[]): Recommendation[] => {
 
 const OpportunityHeatmap = () => {
 	const { filters } = useSalesFilters()
-	const [metric, setMetric] = useState<HeatmapMetric>('qualified')
+	const [metric, setMetric] = useState<HeatmapMetric>('all')
 	const { hover, handleEnter, handleMove, handleLeave } = useCellTooltip<HeatCell>()
 	const { data, isLoading, isError, refetch } = useGetOpportunityHeatmapQuery({
 		filters,
